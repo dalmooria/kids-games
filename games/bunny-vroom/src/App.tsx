@@ -12,6 +12,7 @@ import {
   persistSave,
   SaveData,
 } from './store/saveStore';
+import { hubCoinsOn } from './store/hub';
 import { EXTEND_MINUTES, usePlayTimer } from './store/usePlayTimer';
 import { GarageModal } from './ui/GarageModal';
 import { GiftUnboxModal } from './ui/GiftUnboxModal';
@@ -39,12 +40,12 @@ export const App: React.FC = () => {
   const [portraitDismissed, setPortraitDismissed] = useState(false);
   const [askParent, setAskParent] = useState(false);
 
-  // Gentle play timer (Parent Setting)
+  // Gentle play timer (Parent Setting). 게임방의 코인 시간이 켜져 있으면 쓰지 않는다
   const {
     timeUp: sleepyTimeUp,
     extend: extendPlayTime,
     restart: restartPlayTimer,
-  } = usePlayTimer(save.settings.playTimerMinutes);
+  } = usePlayTimer(hubCoinsOn() ? null : save.settings.playTimerMinutes);
 
   // Sync audio settings
   useEffect(() => {

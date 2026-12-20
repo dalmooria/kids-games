@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { soundManager } from '../engine/SoundManager';
 import { ControlMode, GameSettings } from '../store/saveStore';
+import { hubCoinsOn } from '../store/hub';
 import { ParentQuiz } from './ParentQuiz';
 
 interface ParentGateModalProps {
@@ -110,25 +111,27 @@ export const ParentGateModal: React.FC<ParentGateModalProps> = ({
               </div>
             </div>
 
-            {/* Play Timer */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-              <div>
-                <div style={{ fontWeight: 900, fontSize: 16 }}>오늘의 놀이 약속 타이머</div>
-                <div style={{ fontSize: 12, opacity: 0.75 }}>시간이 되면 토끼가 졸려하며 마무리해요</div>
+            {/* Play Timer (게임방의 코인 시간이 켜져 있으면 숨김) */}
+            {!hubCoinsOn() && (
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                <div>
+                  <div style={{ fontWeight: 900, fontSize: 16 }}>오늘의 놀이 약속 타이머</div>
+                  <div style={{ fontSize: 12, opacity: 0.75 }}>시간이 되면 토끼가 졸려하며 마무리해요</div>
+                </div>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  {[null, 10, 15, 20].map((m) => (
+                    <button
+                      key={String(m)}
+                      className={`btn-kid ${settings.playTimerMinutes === m ? 'btn-sun' : 'btn-cream'}`}
+                      style={{ fontSize: 13, padding: '6px 11px' }}
+                      onClick={() => toggle({ playTimerMinutes: m })}
+                    >
+                      {m === null ? '끄기' : `${m}분`}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div style={{ display: 'flex', gap: 6 }}>
-                {[null, 10, 15, 20].map((m) => (
-                  <button
-                    key={String(m)}
-                    className={`btn-kid ${settings.playTimerMinutes === m ? 'btn-sun' : 'btn-cream'}`}
-                    style={{ fontSize: 13, padding: '6px 11px' }}
-                    onClick={() => toggle({ playTimerMinutes: m })}
-                  >
-                    {m === null ? '끄기' : `${m}분`}
-                  </button>
-                ))}
-              </div>
-            </div>
+            )}
 
             <hr style={{ border: 'none', borderTop: '2px dashed #CBD5E1', width: '100%' }} />
 

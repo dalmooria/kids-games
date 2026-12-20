@@ -4,147 +4,36 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#FEF3C7">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="게임방">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎈</text></svg>">
 <title>정인&amp;해인 게임방 ❤️</title>
-<style>
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-  html,body{margin:0;height:100%}
-  body{font-family:"Jua","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
-    background:radial-gradient(circle at 20% 10%,#FFF7D6 0,#FEF3C7 40%,#FDE68A 100%);
-    color:#3B2F1E;-webkit-user-select:none;user-select:none}
-  header{text-align:center;padding:max(24px,env(safe-area-inset-top)) 16px 8px}
-  h1{margin:0;font-size:clamp(32px,7vw,56px);letter-spacing:-1px;text-shadow:0 3px 0 #fff}
-  header p{margin:6px 0 0;font-size:clamp(16px,3vw,22px);opacity:.7}
-  main{max-width:1100px;margin:0 auto;padding:20px 20px 40px;display:grid;gap:24px;
-    grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
-  .card{all:unset;cursor:pointer;display:flex;flex-direction:column;border-radius:32px;overflow:hidden;
-    background:#fff;box-shadow:0 10px 0 rgba(0,0,0,.12),0 16px 30px rgba(0,0,0,.08);
-    transition:transform .12s}
-  .card:active{transform:translateY(6px) scale(.98);box-shadow:0 4px 0 rgba(0,0,0,.12)}
-  .card:focus-visible{outline:5px solid #F97316;outline-offset:4px}
-  .thumb{aspect-ratio:4/3;display:grid;place-items:center;font-size:110px;position:relative}
-  .thumb img{width:78%;height:88%;object-fit:contain;filter:drop-shadow(0 6px 0 rgba(0,0,0,.12))}
-  .play{position:absolute;right:14px;bottom:14px;width:64px;height:64px;border-radius:50%;
-    background:#22C55E;color:#fff;display:grid;place-items:center;font-size:30px;
-    box-shadow:0 5px 0 #15803D}
-  .info{padding:16px 20px 22px}
-  .info b{display:block;font-size:28px}
-  .info span{display:block;margin-top:4px;font-size:18px;opacity:.65}
-  /* 홈 버튼은 게임 위에 띄우지 않고 전용 띠에 둔다: 어떤 게임의 화면과도 겹치지 않는다.
-     가로 화면은 오른쪽 띠, 세로 화면은 위쪽 띠. 버튼은 항상 오른쪽 위. */
-  #player{position:fixed;inset:0;background:#FEF3C7;display:none;z-index:10}
-  #player.on{display:flex;flex-direction:row}
-  #player iframe{border:0;flex:1;min-width:0;min-height:0;display:block}
-  #bar{flex:none;display:flex;align-items:flex-start;justify-content:center;
-    padding:max(8px,env(safe-area-inset-top)) calc(6px + env(safe-area-inset-right)) 0 6px}
-  #home{width:52px;height:52px;padding:0;border-radius:50%;border:3px solid #fff;background:rgba(255,255,255,.85);
-    font-size:26px;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.3)}
-  @media (orientation:portrait){
-    #player.on{flex-direction:column-reverse}
-    #bar{justify-content:flex-end;
-      padding:calc(6px + env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 6px}
-  }
-</style>
+<link rel="stylesheet" href="shared/hub.css">
 </head>
 <body>
 <header>
   <h1>정인&amp;해인 게임방 ❤️</h1>
   <p>하고 싶은 게임을 눌러요!</p>
+  <div id="who"></div>
 </header>
-<main id="list"></main>
+<h2>🎮 놀기</h2>
+<main id="list" class="row"></main>
+<h2 id="earn-title">🎟 코인 벌기<small>문제를 풀면 코인을 받아요</small></h2>
+<section id="earn" class="row"></section>
 
 <div id="player">
-  <div id="bar"><button id="home" aria-label="게임 목록으로">🏠</button></div>
+  <div id="bar"><button id="home" aria-label="게임 목록으로">🏠</button><div id="meter"></div></div>
 </div>
+<div id="banner" role="status"></div>
+<div id="screen" class="screen"></div>
+<div id="party"><div></div></div>
+<div id="parent" class="screen"></div>
 
 <script src="games.js"></script>
-<script>
-(function(){
-  var list = document.getElementById('list');
-  var player = document.getElementById('player');
-  var frame = null;
-  var games = window.GAMES || [];
-
-  games.forEach(function(g){
-    var b = document.createElement('button');
-    b.className = 'card';
-    var thumb = document.createElement('div');
-    thumb.className = 'thumb';
-    thumb.style.background = g.color || '#E0F2FE';
-    if (g.image) {
-      var img = document.createElement('img');
-      img.src = g.image; img.alt = '';
-      img.onerror = function(){ img.remove(); thumb.prepend(g.icon || '🎮'); };
-      thumb.appendChild(img);
-    } else {
-      thumb.textContent = g.icon || '🎮';
-    }
-    var play = document.createElement('div');
-    play.className = 'play'; play.textContent = '▶';
-    thumb.appendChild(play);
-    var info = document.createElement('div');
-    info.className = 'info';
-    var t = document.createElement('b'); t.textContent = g.title;
-    var d = document.createElement('span'); d.textContent = g.desc || '';
-    info.append(t, d);
-    b.append(thumb, info);
-    b.addEventListener('click', function(){ location.hash = '#/play/' + g.id; });
-    list.appendChild(b);
-  });
-
-  // 게임을 하는 동안 화면이 저절로 꺼지지 않게 한다 (Screen Wake Lock).
-  // 지원하지 않는 브라우저나 절전 모드에서는 조용히 넘어간다.
-  var wakeLock = null, wakePending = false;
-  function keepAwake(){
-    if (!frame || wakeLock || wakePending || document.hidden || !navigator.wakeLock) return;
-    wakePending = true;
-    navigator.wakeLock.request('screen').then(function(lock){
-      wakePending = false;
-      if (!frame) { lock.release(); return; }
-      wakeLock = lock;
-      lock.addEventListener('release', function(){ if (wakeLock === lock) wakeLock = null; });
-    }, function(){ wakePending = false; });
-  }
-  function allowSleep(){
-    if (wakeLock) { wakeLock.release(); wakeLock = null; }
-  }
-  // 다른 앱에 다녀오면 브라우저가 잠금을 풀기 때문에 돌아왔을 때 다시 요청한다
-  document.addEventListener('visibilitychange', keepAwake);
-
-  function route(){
-    var m = location.hash.match(/^#\/play\/([\w-]+)/);
-    var g = m && games.find(function(x){ return x.id === m[1]; });
-    if (g) {
-      var url = 'games/' + g.id + '/';
-      if (!frame || frame.dataset.id !== g.id) {
-        // 매번 새 iframe 을 만들어야 뒤로가기 기록이 꼬이지 않는다
-        if (frame) frame.remove();
-        frame = document.createElement('iframe');
-        frame.title = g.title;
-        frame.dataset.id = g.id;
-        frame.allow = 'fullscreen; autoplay; screen-wake-lock';
-        frame.setAttribute('allowfullscreen', '');
-        frame.src = url;
-        player.prepend(frame);
-      }
-      player.classList.add('on');
-      document.getElementById('bar').style.background = g.color || '';
-      keepAwake();
-      document.title = g.title + ' · 정인&해인 게임방 ❤️';
-      frame.focus();
-    } else {
-      player.classList.remove('on');
-      if (frame) { frame.remove(); frame = null; }
-      allowSleep();
-      document.title = '정인&해인 게임방 ❤️';
-    }
-  }
-  document.getElementById('home').addEventListener('click', function(){
-    location.replace(location.pathname + location.search + '#');
-  });
-  window.addEventListener('hashchange', route);
-  route();
-})();
-</script>
+<script src="shared/coins.js"></script>
+<script src="shared/hub.js"></script>
 </body>
 </html>

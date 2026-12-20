@@ -9,12 +9,30 @@
 ```
 index.html              게임 목록(허브) 페이지
 games.js                게임 목록 데이터  ← 새 게임은 여기에 한 줄 추가
+shared/
+  coins.js              🎟 코인 규칙 (지갑, 하루 지급, 시간 차감, 기록)
+  hub.js, hub.css       목록 화면, 시간 재기, 보호자 설정
+  learn.js, learn.css   학습 놀이터 공통 진행(5문제 한 판)
+  guard.js              게임 주소를 직접 열면 게임방으로 보내는 코드
 games/
   bunny-vroom/          붕붕! 토끼와 친구들 (Vite + React, 빌드 필요)
   dino-cook/            공룡 요리사 (HTML 파일 하나, 빌드 불필요)
+  learn-math/           수학 놀이터 (빌드 불필요)
+  learn-english/        영어 놀이터 (빌드 불필요)
+tests/                  코인 규칙 테스트 (npm test)
 scripts/build-site.mjs  배포용 site/ 폴더를 만드는 스크립트
-deploy/github-pages.yml GitHub Pages 자동 배포 설정 (아래 1번에서 .github/workflows 로 옮김)
 ```
+
+## 🎟 놀이 코인
+
+- 아이마다 매일 10코인을 받습니다. 1코인은 3분이고, 남은 코인은 다음 날로 넘어가지 않습니다.
+- 게임이 화면에 보이는 동안만 시간이 줄어듭니다. 2분 동안 만지지 않으면 멈춥니다.
+- 수학, 영어 놀이터에서 5문제 중 4개를 맞히면 1코인을 받습니다(하루 10개까지).
+- 놀이와 공부를 합쳐 하루 90분이 지나면 멈춥니다.
+- 숫자는 목록 화면의 🔒 보호자 설정에서 바꿉니다. 처음 누를 때 비밀번호 4자리를 정합니다.
+- 비밀번호를 잊으면 브라우저 설정에서 이 사이트의 데이터를 지우면 됩니다. 코인, 설정, 게임 기록도 함께 지워집니다.
+- 모든 기록은 그 기기의 브라우저에만 저장됩니다.
+- 시험할 때 주소에 `?speed=60` 을 붙이면 시간이 60배 빨리 흐릅니다.
 
 ## 새 게임 추가하기
 
@@ -23,7 +41,8 @@ deploy/github-pages.yml GitHub Pages 자동 배포 설정 (아래 1번에서 .gi
    - npm 프로젝트(Vite 등): `package.json` 의 `build` 가 `dist/` 를 만들면 됩니다.
      Vite라면 `vite.config.ts` 에 `base: './'` 를 넣고, 코드 안의 경로를 `/assets/...` 대신
      `./assets/...` 또는 `import.meta.env.BASE_URL` 기준으로 적어야 하위 주소에서도 동작합니다.
-2. `games.js` 배열에 항목을 하나 추가합니다 (`id` 는 폴더 이름과 같게).
+2. `games.js` 배열에 항목을 하나 추가합니다 (`id` 는 폴더 이름과 같게, 코인을 쓰는 게임은 `kind: 'play'`).
+3. 게임의 `<head>` 에 `<script src="../../shared/guard.js"></script>` 를 넣습니다(코인 없이 직접 여는 것을 막음).
 
 ## 내 컴퓨터에서 확인하기
 

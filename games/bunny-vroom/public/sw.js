@@ -1,6 +1,6 @@
 // 같은 주소(origin)의 다른 사이트 캐시는 건드리지 않도록 이 게임의 캐시만 다룬다
 const CACHE_PREFIX = 'bunny-vroom-';
-const CACHE_NAME = CACHE_PREFIX + 'v3';
+const CACHE_NAME = CACHE_PREFIX + 'v4';
 const matchOwn = (request) => caches.open(CACHE_NAME).then((cache) => cache.match(request));
 
 self.addEventListener('install', (event) => {
@@ -8,7 +8,6 @@ self.addEventListener('install', (event) => {
     caches.open(CACHE_NAME).then((cache) =>
       cache.addAll([
         './',
-        './manifest.json',
         './assets/characters/mochi_front.png',
         './assets/characters/mochi_back.png',
         './assets/characters/pingu_front.png',

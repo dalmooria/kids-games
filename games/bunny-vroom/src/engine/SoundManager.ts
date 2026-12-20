@@ -166,6 +166,8 @@ class SoundManager {
         this.stopBgm();
         return;
       }
+      // 게임방이 쉬는 화면을 띄운 동안에는 음악도 쉰다
+      if (document.documentElement.hasAttribute('data-hub-paused')) return;
       const idx = this.bgmStep % melody.length;
       const m = melody[idx];
       const b = bass[idx];
