@@ -1,0 +1,9 @@
+{
+  "name": "kids-games-hub",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-site.mjs",
+    "preview": "npx --yes serve site -l 4000"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "name": "붕붕! 토끼와 친구들 대모험",
+  "short_name": "토끼 붕붕카",
+  "description": "7살 아이를 위한 남극탐험 스타일 귀여운 2D 자동차 모험 게임",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#7DD3FC",
+  "theme_color": "#7DD3FC",
+  "icons": [
+    {
+      "src": "assets/characters/mochi_front.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
