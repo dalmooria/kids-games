@@ -12,9 +12,11 @@ import {
   persistSave,
   SaveData,
 } from './store/saveStore';
+import { EXTEND_MINUTES, usePlayTimer } from './store/usePlayTimer';
 import { GarageModal } from './ui/GarageModal';
 import { GiftUnboxModal } from './ui/GiftUnboxModal';
 import { ParentGateModal } from './ui/ParentGateModal';
+import { ParentQuiz } from './ui/ParentQuiz';
 import { PlayScreen } from './ui/PlayScreen';
 import { ResultModal } from './ui/ResultModal';
 import { TitleScreen } from './ui/TitleScreen';
@@ -35,25 +37,19 @@ export const App: React.FC = () => {
   const [lastResult, setLastResult] = useState<RunResult | null>(null);
 
   const [portraitDismissed, setPortraitDismissed] = useState(false);
-  const [sleepyTimeUp, setSleepyTimeUp] = useState(false);
+  const [askParent, setAskParent] = useState(false);
+
+  // Gentle play timer (Parent Setting)
+  const {
+    timeUp: sleepyTimeUp,
+    extend: extendPlayTime,
+    restart: restartPlayTimer,
+  } = usePlayTimer(save.settings.playTimerMinutes);
 
   // Sync audio settings
   useEffect(() => {
     soundManager.setSettings(save.settings.soundEnabled, save.settings.bgmEnabled);
   }, [save.settings.soundEnabled, save.settings.bgmEnabled]);
-
-  // Gentle play timer (Parent Setting)
-  useEffect(() => {
-    const mins = save.settings.playTimerMinutes;
-    if (!mins) {
-      setSleepyTimeUp(false);
-      return;
-    }
-    const id = window.setTimeout(() => {
-      setSleepyTimeUp(true);
-    }, mins * 60 * 1000);
-    return () => window.clearTimeout(id);
-  }, [save.settings.playTimerMinutes]);
 
   const currentChar = getCharacterById(save.selectedCharacterId);
   const currentStage = getStageById(selectedStageId);
@@ -86,6 +82,7 @@ export const App: React.FC = () => {
   );
 
   const handleUpdateSettings = (nextSettings: GameSettings) => {
+    if (nextSettings.playTimerMinutes !== save.settings.playTimerMinutes) restartPlayTimer();
     setSave((prev) => {
       const next = { ...prev, settings: nextSettings };
       persistSave(next);
@@ -271,13 +268,22 @@ export const App: React.FC = () => {
               <br />
               우리 잠깐 눈을 쉬고, 내일 또 같이 모험하자! 💤
             </div>
-            <button
-              className="btn-kid btn-cream"
-              style={{ fontSize: 15, padding: '8px 16px' }}
-              onClick={() => setSleepyTimeUp(false)}
-            >
-              보호자 확인: 조금 더 하기
-            </button>
+            {askParent ? (
+              <ParentQuiz
+                onSolved={() => {
+                  setAskParent(false);
+                  extendPlayTime();
+                }}
+              />
+            ) : (
+              <button
+                className="btn-kid btn-cream"
+                style={{ fontSize: 15, padding: '8px 16px' }}
+                onClick={() => setAskParent(true)}
+              >
+                보호자 확인: {EXTEND_MINUTES}분 더 하기
+              </button>
+            )}
           </div>
         </div>
       )}

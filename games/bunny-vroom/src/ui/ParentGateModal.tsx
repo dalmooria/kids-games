@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { soundManager } from '../engine/SoundManager';
 import { ControlMode, GameSettings } from '../store/saveStore';
+import { ParentQuiz } from './ParentQuiz';
 
 interface ParentGateModalProps {
   settings: GameSettings;
@@ -17,16 +18,7 @@ export const ParentGateModal: React.FC<ParentGateModalProps> = ({
   onResetSave,
   onClose,
 }) => {
-  const quiz = useMemo(() => {
-    const a = 4 + Math.floor(Math.random() * 5);
-    const b = 3 + Math.floor(Math.random() * 6);
-    const answer = a + b;
-    const choices = [answer, answer + 2, answer - 1].sort(() => Math.random() - 0.5);
-    return { a, b, answer, choices };
-  }, []);
-
   const [unlocked, setUnlocked] = useState(false);
-  const [wrongMsg, setWrongMsg] = useState(false);
 
   const toggle = (patch: Partial<GameSettings>) => {
     soundManager.playButton();
@@ -59,39 +51,7 @@ export const ParentGateModal: React.FC<ParentGateModalProps> = ({
         </div>
 
         {!unlocked ? (
-          <div style={{ textAlign: 'center', padding: '12px 0' }}>
-            <div style={{ fontSize: 16, fontWeight: 800, marginBottom: 14 }}>
-              보호자 확인: 아래 덧셈의 정답을 눌러주세요
-            </div>
-            <div style={{ fontSize: 34, fontWeight: 900, marginBottom: 16 }}>
-              {quiz.a} + {quiz.b} = ?
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'center', gap: 14 }}>
-              {quiz.choices.map((val) => (
-                <button
-                  key={val}
-                  className="btn-kid btn-sky"
-                  style={{ minWidth: 84, fontSize: 24 }}
-                  onClick={() => {
-                    if (val === quiz.answer) {
-                      soundManager.playStar(3);
-                      setUnlocked(true);
-                    } else {
-                      soundManager.playBump();
-                      setWrongMsg(true);
-                    }
-                  }}
-                >
-                  {val}
-                </button>
-              ))}
-            </div>
-            {wrongMsg && (
-              <div style={{ marginTop: 12, color: '#FB7185', fontWeight: 800 }}>
-                다시 한 번 눌러주세요!
-              </div>
-            )}
-          </div>
+          <ParentQuiz onSolved={() => setUnlocked(true)} />
         ) : (
           <div className="scroll-clean" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
             {/* Control Mode */}

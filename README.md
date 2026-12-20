@@ -1,4 +1,4 @@
-# 🎈 아이들 게임방
+# 정인&해인 게임방 ❤️
 
 접속하면 게임 목록이 나오고, 카드를 누르면 게임이 전체 화면으로 열리는 정적 웹사이트입니다.
 게임 화면 왼쪽 아래 🏠 버튼을 누르면 목록으로 돌아옵니다.
@@ -36,7 +36,7 @@ npm run preview   # http://localhost:4000 에서 확인
 1. 배포 설정 파일을 제자리로 옮기고, GitHub에 새 저장소를 만들어 push 합니다.
    ```bash
    mkdir -p .github/workflows && mv deploy/github-pages.yml .github/workflows/deploy.yml
-   git init && git add . && git commit -m "아이들 게임방"
+   git init && git add . && git commit -m "정인&해인 게임방"
    git branch -M main
    git remote add origin https://github.com/<아이디>/<저장소>.git
    git push -u origin main
