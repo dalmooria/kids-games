@@ -3,6 +3,7 @@
   'use strict';
   var C = window.Coins, GAMES = window.GAMES || [];
   var SITE = '정인&해인 게임방 ❤️';
+  var USE_PIN = false; // true 로 바꾸면 보호자 설정을 열 때 비밀번호 4자리를 묻는다
   var IDLE_SEC = 120, SLEEP_SEC = 420, LOCK_KEY = 'gameroom_tab';
   var $ = function (id) { return document.getElementById(id); };
   var player = $('player'), bar = $('bar'), meter = $('meter'), banner = $('banner'), screen = $('screen'), panel = $('parent');
@@ -86,7 +87,7 @@
       box.append(el('div', { className: 'chip', ariaLabel: '코인 ' + n + '개' },
         face(k), k.name ? el('span', { textContent: k.name }) : null, el('em', { textContent: '🎟 ' + n })));
     }
-    box.append(el('button', { className: 'lock', textContent: '🔒', ariaLabel: '보호자 설정', onclick: openParent }));
+    box.append(el('button', { className: 'lock', textContent: '⚙️', ariaLabel: '보호자 설정', onclick: openParent }));
     $('earn-title').querySelector('small').textContent = S.settings.on ? '문제를 풀면 코인을 받아요' : '';
     $('earn-title').firstChild.textContent = S.settings.on ? '🎟 코인 얻기' : '✏️ 공부 놀이';
   }
@@ -304,7 +305,7 @@
 
   // ---------- 보호자 설정 ----------
   function closeParent() { panel.classList.remove('on', 'pin'); panel.textContent = ''; route(); }
-  function openParent() { if (S.pin) askPin('보호자 비밀번호', function (pin) {
+  function openParent() { if (!USE_PIN) drawParent(); else if (S.pin) askPin('보호자 비밀번호', function (pin) {
       var r = change(function (s) { return C.checkPin(s, pin, Date.now()); });
       if (r === 'ok') drawParent(); else return r === 'wait' ? '여러 번 틀렸어요. 1분 뒤에 다시 해 주세요.' : '비밀번호가 달라요.';
     }); else newPin(drawParent); }
@@ -339,7 +340,7 @@
       return line(label + ' (' + unit + ')', el('input', { type: 'number', inputMode: 'numeric', value: S.settings[key],
         onchange: function () { var v = this.value; set(function (s) { s.settings[key] = C.limit(key, v); }); } }));
     }
-    box.append(el('div', { className: 'line' }, el('h3', { textContent: '🔒 보호자 설정' }), btn('닫기 ✕', 'sm', closeParent)));
+    box.append(el('div', { className: 'line' }, el('h3', { textContent: '⚙️ 보호자 설정' }), btn('닫기 ✕', 'sm', closeParent)));
     if (!storageOk) box.append(el('p', { textContent: '⚠️ 이 브라우저에 저장할 수 없어요. 사생활 보호 모드인지 확인해 주세요.' }));
 
     var basic = el('div', { className: 'sec' }, el('h4', { textContent: '🎟 놀이 코인' }),
@@ -372,8 +373,8 @@
       sec.append(drawReport(k)); box.append(sec);
     });
 
-    box.append(el('div', { className: 'sec' }, el('h4', { textContent: '🔑 비밀번호' }), btn('비밀번호 바꾸기', 'sm', function () { newPin(drawParent); }),
-      el('p', { className: 'note', textContent: '모든 기록은 이 기기의 브라우저에만 저장됩니다. 사이트 데이터를 지우면 코인, 설정, 게임 기록이 함께 사라집니다.' })));
+    if (USE_PIN) box.append(el('div', { className: 'sec' }, el('h4', { textContent: '🔑 비밀번호' }), btn('비밀번호 바꾸기', 'sm', function () { newPin(drawParent); })));
+    box.append(el('div', { className: 'sec' }, el('p', { className: 'note', textContent: '모든 기록은 이 기기의 브라우저에만 저장됩니다. 사이트 데이터를 지우면 코인, 설정, 게임 기록이 함께 사라집니다.' })));
     panel.textContent = ''; panel.append(box); panel.classList.remove('pin'); panel.classList.add('on'); panel.scrollTop = top;
   }
 
