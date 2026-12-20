@@ -45,11 +45,6 @@ test('깨진 저장값, 범위를 벗어난 설정', () => {
   assert.equal(C.parse('{bad').settings.dailyCoins, 10); assert.equal(C.parse('null').kids.length, 1);
   assert.equal(C.parse('{"v":1,"settings":{"minPerCoin":0}}').settings.minPerCoin, 1);
 });
-test('PIN', () => {
-  const s = C.defaults(); C.setPin(s, '4821'); assert.equal(C.checkPin(s, '4821', 0), 'ok');
-  for (let i = 0; i < 4; i++) assert.equal(C.checkPin(s, '0000', 1), 'no');
-  assert.equal(C.checkPin(s, '0000', 1), 'wait'); assert.equal(C.checkPin(s, '4821', 2), 'wait'); assert.equal(C.checkPin(s, '4821', 61002), 'ok');
-});
 test('두 아이로 저장된 기기는 더 많이 논 아이의 기록을 이어 쓴다', () => {
   const kids = [{ id: 'k1', name: '첫째' }, { id: 'k2', name: '나나', start: { 'learn-math': 3 } }];
   const s = C.parse(JSON.stringify({ v: 1, kids, wallets: { k2: { day: D, sec: 300, earned: 2, screen: 5 } }, sessions: { k2: [{ sid: 'a', sec: 90 }] } }));

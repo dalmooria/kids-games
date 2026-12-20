@@ -14,7 +14,6 @@
     return {
       v: 1,
       settings: { on: true, dailyCoins: 10, minPerCoin: 3, earnCap: 10, maxScreenMin: 90 },
-      pin: null, pinFail: { n: 0, until: 0 },
       kids: [{ id: 'k1', name: '', avatar: '🐰', color: '#FCA5A5', start: {} }], // 기기마다 아이 한 명
       wallets: {}, learn: {}, log: {}, sessions: {},
     };
@@ -30,7 +29,7 @@
     out.settings = Object.assign(defaults().settings, obj(s.settings));
     Object.keys(LIMITS).forEach(function (k) { out.settings[k] = limit(k, out.settings[k]); });
     out.kids = [oneKid(s)];
-    out.pinFail = Object.assign({ n: 0, until: 0 }, obj(s.pinFail));
+    delete out.pin; delete out.pinFail; // 예전 비밀번호는 쓰지 않는다
     ['wallets', 'learn', 'log', 'sessions'].forEach(function (k) { out[k] = obj(out[k]); });
     return out;
   }
@@ -154,29 +153,9 @@
     return out;
   }
 
-  // 아이가 화면에서 PIN 을 바로 읽지 못하게 하는 정도의 보호. 보안용 암호가 아니다.
-  function hash(salt, pin) {
-    var h = 2166136261, t = salt + ':' + pin;
-    for (var r = 0; r < 500; r++) for (var i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); }
-    return (h >>> 0).toString(36);
-  }
-  function setPin(s, pin) {
-    var salt = Math.random().toString(36).slice(2, 10);
-    s.pin = { salt: salt, hash: hash(salt, pin) }; s.pinFail = { n: 0, until: 0 };
-  }
-  // 5번 틀리면 1분 쉰다
-  function checkPin(s, pin, now) {
-    if (!s.pin) return 'none';
-    if (s.pinFail.until > now && s.pinFail.until - now <= 60000) return 'wait';
-    if (hash(s.pin.salt, pin) === s.pin.hash) { s.pinFail = { n: 0, until: 0 }; return 'ok'; }
-    s.pinFail.n++;
-    if (s.pinFail.n >= 5) { s.pinFail = { n: 0, until: now + 60000 }; return 'wait'; }
-    return 'no';
-  }
-
   var api = { KEY: KEY, AVATARS: AVATARS, COLORS: COLORS, defaults: defaults, parse: parse, limit: limit, dayOf: dayOf,
     wallet: wallet, coins: coins, coinSec: coinSec, gate: gate, spend: spend, session: session, round: round,
-    adjust: adjust, resetToday: resetToday, report: report, setPin: setPin, checkPin: checkPin };
+    adjust: adjust, resetToday: resetToday, report: report };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Coins = api;
 })(typeof self !== 'undefined' ? self : this);
