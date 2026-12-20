@@ -4,6 +4,9 @@
   var L = window.Learn, rnd = L.rnd, el = L.el, KO = 'ko-KR';
   var THINGS = ['🍎', '🍓', '⭐', '🐥', '🐟', '🌸', '🚗', '🍪'];
 
+  // 숫자를 읽었을 때 받침이 있으면 '은', 없으면 '는' (영일이삼사오육칠팔구십)
+  function eun(n) { return n + ([0, 1, 3, 6, 7, 8, 10].indexOf(n) >= 0 ? '은' : '는'); }
+
   function group(icon, n, gone) {
     var g = el('div', 'group');
     for (var i = 0; i < n; i++) g.append(el('span', i >= n - (gone || 0) ? 'gone' : '', icon));
@@ -20,10 +23,10 @@
   function addsub() {
     var icon = L.pick(THINGS), plus = Math.random() < 0.5, a, b, r;
     if (plus) { a = rnd(1, 9); b = rnd(1, 10 - a); r = a + b; } else { a = rnd(2, 10); b = rnd(1, a); r = a - b; }
-    var text = a + (plus ? ' + ' : ' − ') + b, read = a + (plus ? ' 더하기 ' : ' 빼기 ') + b;
+    var text = a + (plus ? ' + ' : ' − ') + b, read = a + (plus ? ' 더하기 ' : ' 빼기 ') + eun(b);
     return { key: text, ask: text + ' = ?', picks: L.nums(r, 0, 10, 3),
       show: withSum(plus ? things(group(icon, a), '+', group(icon, b)) : things(group(icon, a, b)), text + ' = ?'),
-      say: [[read + '는 얼마일까요?', KO]], after: [[read + '는 ' + r, KO]] };
+      say: [[read + ' 얼마일까요?', KO]], after: [[read + ' ' + r, KO]] };
   }
   function compare() {
     var max = Math.random() < 0.5, s = [];
@@ -36,7 +39,7 @@
     var a = rnd(1, 9), t = el('div', 'ten');
     for (var i = 0; i < 10; i++) t.append(el('span', '', i < a ? '🔵' : ''));
     return { key: a + ' + ? = 10', ask: '10을 만들려면 몇 개가 더 필요할까요?', show: withSum(t, a + ' + ? = 10'), picks: L.nums(10 - a, 1, 9, 3),
-      say: [[a + '에 몇을 더하면 10이 될까요?', KO]], after: [[a + ' 더하기 ' + (10 - a) + '는 10', KO]] };
+      say: [[a + '에 몇을 더하면 10이 될까요?', KO]], after: [[a + ' 더하기 ' + eun(10 - a) + ' 10', KO]] };
   }
   function pattern() {
     var set = L.shuffle(L.pick([['🔴', '🔵', '🟡', '🟢'], ['🍎', '🍌', '🍇', '🍓'], ['🐶', '🐱', '🐰', '🐻']]));
