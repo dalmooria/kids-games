@@ -15,10 +15,7 @@
       v: 1,
       settings: { on: true, dailyCoins: 10, minPerCoin: 3, earnCap: 10, maxScreenMin: 90 },
       pin: null, pinFail: { n: 0, until: 0 },
-      kids: [
-        { id: 'k1', name: '첫째', avatar: '🐰', color: '#FCA5A5', start: {} },
-        { id: 'k2', name: '둘째', avatar: '🦖', color: '#7DD3FC', start: {} },
-      ],
+      kids: [{ id: 'k1', name: '', avatar: '🐰', color: '#FCA5A5', start: {} }], // 기기마다 아이 한 명
       wallets: {}, learn: {}, log: {}, sessions: {},
     };
   }
@@ -32,10 +29,20 @@
     var out = Object.assign(d, s);
     out.settings = Object.assign(defaults().settings, obj(s.settings));
     Object.keys(LIMITS).forEach(function (k) { out.settings[k] = limit(k, out.settings[k]); });
-    out.kids = Array.isArray(s.kids) && s.kids.length ? s.kids : defaults().kids;
+    out.kids = [oneKid(s)];
     out.pinFail = Object.assign({ n: 0, until: 0 }, obj(s.pinFail));
     ['wallets', 'learn', 'log', 'sessions'].forEach(function (k) { out[k] = obj(out[k]); });
     return out;
+  }
+
+  // 예전에는 한 기기에 두 아이를 두었다. 그때 저장한 기기에서는 더 많이 논 아이의 기록을 이어 쓴다.
+  function oneKid(s) {
+    var kids = Array.isArray(s.kids) && s.kids.length ? s.kids : defaults().kids;
+    if (!s.kids && obj(s.wallets).k2) kids = kids.concat({ id: 'k2', name: '', avatar: '🦖', color: '#7DD3FC', start: {} });
+    var used = function (k) { return (obj(s.sessions)[k.id] || []).reduce(function (a, x) { return a + x.sec; }, 0); };
+    var k = kids.reduce(function (a, b) { return used(b) > used(a) ? b : a; });
+    if (k.name === '첫째' || k.name === '둘째') k.name = '';
+    return k;
   }
 
   function limit(key, v) {

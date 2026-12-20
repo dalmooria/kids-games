@@ -42,11 +42,18 @@ test('직접 주기, 빼기, 보고서', () => {
   assert.equal(r.days[0].ok, 4); assert.equal(r.missed[0].key, 'q4'); assert.equal(r.days[1].rounds, 0);
 });
 test('깨진 저장값, 범위를 벗어난 설정', () => {
-  assert.equal(C.parse('{bad').settings.dailyCoins, 10); assert.equal(C.parse('null').kids.length, 2);
+  assert.equal(C.parse('{bad').settings.dailyCoins, 10); assert.equal(C.parse('null').kids.length, 1);
   assert.equal(C.parse('{"v":1,"settings":{"minPerCoin":0}}').settings.minPerCoin, 1);
 });
 test('PIN', () => {
   const s = C.defaults(); C.setPin(s, '4821'); assert.equal(C.checkPin(s, '4821', 0), 'ok');
   for (let i = 0; i < 4; i++) assert.equal(C.checkPin(s, '0000', 1), 'no');
   assert.equal(C.checkPin(s, '0000', 1), 'wait'); assert.equal(C.checkPin(s, '4821', 2), 'wait'); assert.equal(C.checkPin(s, '4821', 61002), 'ok');
+});
+test('두 아이로 저장된 기기는 더 많이 논 아이의 기록을 이어 쓴다', () => {
+  const kids = [{ id: 'k1', name: '첫째' }, { id: 'k2', name: '나나', start: { 'learn-math': 3 } }];
+  const s = C.parse(JSON.stringify({ v: 1, kids, wallets: { k2: { day: D, sec: 300, earned: 2, screen: 5 } }, sessions: { k2: [{ sid: 'a', sec: 90 }] } }));
+  assert.equal(s.kids.length, 1); assert.equal(s.kids[0].name, '나나'); assert.equal(now(s, s.kids[0].id), 2);
+  assert.equal(C.parse(JSON.stringify({ v: 1, kids })).kids[0].name, '');
+  assert.equal(C.parse(JSON.stringify({ v: 1, wallets: { k2: {} }, sessions: { k2: [{ sec: 9 }] } })).kids[0].id, 'k2');
 });

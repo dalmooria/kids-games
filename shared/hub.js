@@ -22,10 +22,9 @@
     try { localStorage.setItem(C.KEY, JSON.stringify(S)); storageOk = true; } catch (e) { storageOk = false; }
     return r;
   }
-  var kidId = sessionStorage.getItem('gameroom_kid');
   function kid() {
     if (!S.settings.on) return { id: 'shared', name: '', avatar: '', color: '', start: {} };
-    return S.kids.find(function (k) { return k.id === kidId; }) || null;
+    return S.kids[0];
   }
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
 
@@ -82,14 +81,14 @@
 
   function drawHeader() {
     var box = $('who'), k = kid(); box.textContent = '';
-    if (S.settings.on && k) {
+    if (S.settings.on) {
       var n = C.coins(S, C.wallet(S, k.id, today()));
-      box.append(el('button', { className: 'chip', ariaLabel: k.name + ', 코인 ' + n + '개. 누르면 다른 친구로 바꿔요', onclick: function () { kidId = null; sessionStorage.removeItem('gameroom_kid'); route(); } },
-        face(k), el('span', { textContent: k.name }), el('em', { textContent: '🎟 ' + n })));
+      box.append(el('div', { className: 'chip', ariaLabel: '코인 ' + n + '개' },
+        face(k), k.name ? el('span', { textContent: k.name }) : null, el('em', { textContent: '🎟 ' + n })));
     }
     box.append(el('button', { className: 'lock', textContent: '🔒', ariaLabel: '보호자 설정', onclick: openParent }));
     $('earn-title').querySelector('small').textContent = S.settings.on ? '문제를 풀면 코인을 받아요' : '';
-    $('earn-title').firstChild.textContent = S.settings.on ? '🎟 코인 벌기' : '✏️ 공부 놀이';
+    $('earn-title').firstChild.textContent = S.settings.on ? '🎟 코인 얻기' : '✏️ 공부 놀이';
   }
 
   // ---------- 화면 꺼짐 방지 ----------
@@ -234,14 +233,7 @@
   function showScreen(why) {
     var box = el('div'), k = kid(), btns = el('div', { className: 'btns' });
     function say(pic, title, text) { box.append(el('div', { className: 'pic', textContent: pic }), el('h3', { textContent: title }), el('p', { textContent: text })); }
-    if (why === 'pick') {
-      say('👋', '누가 놀까요?', '내 그림을 눌러요');
-      S.kids.forEach(function (x) {
-        btns.append(el('button', { className: 'big kid', onclick: function () { kidId = x.id; sessionStorage.setItem('gameroom_kid', x.id); route(); } },
-          face(x), el('span', { textContent: x.name })));
-      });
-      box.append(btns, el('div', { className: 'btns' }, btn('🔒 보호자 설정', 'sm', openParent)));
-    } else if (why === 'empty') {
+    if (why === 'empty') {
       var w = C.wallet(S, k.id, today());
       if (w.earned < S.settings.earnCap) {
         say('🎟', '코인이 다 떨어졌어요', '공부하고 코인을 받아서 또 놀아요!');
@@ -267,7 +259,7 @@
     var g = m && GAMES.find(function (x) { return x.id === m[1]; });
     save();
     S = C.parse(localStorage.getItem(C.KEY) || (storageOk ? null : JSON.stringify(S)));
-    var k = kid(), why = !k ? 'pick' : g ? C.gate(S, k.id, g.kind, today()) : 'ok';
+    var k = kid(), why = g ? C.gate(S, k.id, g.kind, today()) : 'ok';
     if (why !== 'ok' || !g) closeGame();
     if (why !== 'ok') showScreen(why);
     else { if (!paused || !g) hideScreen(); if (g) openGame(g); }
@@ -354,15 +346,15 @@
       line('코인 기능 쓰기', el('input', { type: 'checkbox', checked: S.settings.on, style: { width: '28px', height: '28px' },
         onchange: function () { var v = this.checked; set(function (s) { s.settings.on = v; }); } })));
     if (S.settings.on) basic.append(num('dailyCoins', '하루에 주는 코인', '개'), num('minPerCoin', '코인 1개로 노는 시간', '분'),
-      num('earnCap', '공부로 하루에 버는 코인', '최대 개'), num('maxScreenMin', '놀이와 공부를 합친 하루 시간', '최대 분'),
+      num('earnCap', '공부로 하루에 얻는 코인', '최대 개'), num('maxScreenMin', '놀이와 공부를 합친 하루 시간', '최대 분'),
       el('p', { className: 'note', textContent: '하루에 주는 코인은 다음에 새로 받을 때부터 바뀝니다. 남은 코인은 다음 날로 넘어가지 않습니다.' }));
     box.append(basic);
 
     S.kids.forEach(function (k, i) {
       var day = today(), w = C.wallet(S, k.id, day), n = C.coins(S, w);
       var put = function (fn) { set(function (s) { fn(s.kids[i]); }); };
-      var sec = el('div', { className: 'sec' }, el('h4', { textContent: k.avatar + ' ' + k.name }),
-        line('이름', el('input', { type: 'text', maxLength: 8, value: k.name, onchange: function () { var v = this.value.trim(); put(function (x) { if (v) x.name = v; }); } })));
+      var sec = el('div', { className: 'sec' }, el('h4', { textContent: k.avatar + ' ' + (k.name || '아이') }),
+        line('이름', el('input', { type: 'text', maxLength: 8, value: k.name, placeholder: '안 적어도 돼요', onchange: function () { var v = this.value.trim(); put(function (x) { x.name = v; }); } })));
       var pics = el('div', { className: 'btns', style: { margin: '0', justifyContent: 'flex-start', gap: '8px' } });
       C.AVATARS.forEach(function (a) { pics.append(btn(a, 'sm' + (a === k.avatar ? ' sel' : ''), function () { put(function (x) { x.avatar = a; }); })); });
       C.COLORS.forEach(function (c) { var b = btn(' ', 'sm' + (c === k.color ? ' sel' : ''), function () { put(function (x) { x.color = c; }); }); b.style.background = c; b.setAttribute('aria-label', '색 ' + c); pics.append(b); });
@@ -370,7 +362,7 @@
       if (S.settings.on) sec.append(el('div', { className: 'line' }, el('span', { textContent: '오늘 남은 코인 ' + n + '개 (' + minutes(w.sec) + '), 공부로 ' + w.earned + '개 받음' }),
         el('span', { className: 'btns', style: { margin: '0', gap: '8px' } },
           btn('－1', 'sm', function () { set(function (s) { C.adjust(s, k.id, -1, day); }); }), btn('＋1', 'sm', function () { set(function (s) { C.adjust(s, k.id, 1, day); }); }),
-          btn('오늘 처음부터', 'sm', function () { if (confirm(k.name + '의 오늘 코인과 시간을 처음으로 되돌릴까요?')) set(function (s) { C.resetToday(s, k.id, day); }); }))));
+          btn('오늘 처음부터', 'sm', function () { if (confirm('오늘 코인과 시간을 처음으로 되돌릴까요?')) set(function (s) { C.resetToday(s, k.id, day); }); }))));
       GAMES.filter(function (g) { return g.kind === 'earn' && g.modes; }).forEach(function (g) {
         var sel = el('select', { onchange: function () { var v = Number(this.value); put(function (x) { x.start = Object.assign({}, x.start); x.start[g.id] = v; }); } });
         g.modes.forEach(function (m, j) { sel.append(el('option', { value: j + 1, textContent: (j + 1) + '단계 ' + m + '까지' })); });
