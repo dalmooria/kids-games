@@ -17,9 +17,10 @@ shared/
 games/
   bunny-vroom/          붕붕! 토끼와 친구들 (Vite + React, 빌드 필요)
   dino-cook/            공룡 요리사 (HTML 파일 하나, 빌드 불필요)
+  block-stack/          차곡차곡 블록 (빌드 불필요, 규칙은 rules.js)
   learn-math/           수학 놀이터 (빌드 불필요)
   learn-english/        영어 놀이터 (빌드 불필요)
-tests/                  코인 규칙 테스트 (npm test)
+tests/                  코인과 블록 규칙 테스트 (npm test)
 scripts/build-site.mjs  배포용 site/ 폴더를 만드는 스크립트
 ```
 

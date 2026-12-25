@@ -26,6 +26,14 @@ window.GAMES = [
     color: '#FDBA74',
   },
   {
+    id: 'block-stack',
+    kind: 'play',
+    title: '차곡차곡 블록',
+    desc: '블록을 쌓아 줄을 채워요',
+    icon: '🧱',
+    color: '#F9A8D4',
+  },
+  {
     id: 'learn-math',
     kind: 'earn',
     title: '수학 놀이터',

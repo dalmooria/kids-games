@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>차곡차곡 블록</title>
+<script src="../../shared/guard.js"></script>
+<style>
+/* --cell, --button 은 game.js 가 화면 크기로 정한다. --u 는 버튼이 148px 일 때 1px 이다 */
+:root{--cell:37px;--button:148px;--u:1px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body,button{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:#7CCBF2;color:#33261A;font-family:"Jua","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
+[hidden]{display:none!important}
+button{border:0;padding:0;font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:5px solid #F97316;outline-offset:4px}
+canvas,svg{display:block}
+#sky{position:fixed;inset:0;width:100%;height:100%}
+
+/* 시작 */
+#start{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5vh}
+h1{margin:0;font-size:8vh;letter-spacing:-1px;text-shadow:0 .5vh 0 #fff}
+.cards{display:flex;gap:4vw}
+.card{width:30vw;max-width:50vh;background:#FFFDF5;border-radius:5vh;box-shadow:0 1.4vh 0 #2E6F9E;padding:3vh 2vh;
+  display:flex;flex-direction:column;align-items:center;gap:1.2vh}
+.card:active{transform:translateY(.8vh);box-shadow:0 .6vh 0 #2E6F9E}
+.pic{height:21vh;display:flex;align-items:flex-end}
+.card b{font-size:5.4vh}
+.card .stars{font-size:3.6vh}
+.card .go{background:#FFD43B;border-radius:3vh;box-shadow:0 .7vh 0 #C98A00;padding:1.2vh 3.4vh;font-size:4vh}
+
+/* 놀이 */
+#play{position:fixed;inset:0;display:flex;justify-content:center}
+.side{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:space-between;align-items:center;
+  padding:calc(28*var(--u)) 0 calc(34*var(--u))}
+.box{background:#FFFDF5;border-radius:calc(30*var(--u));box-shadow:0 calc(8*var(--u)) 0 #2E6F9E;
+  padding:calc(16*var(--u)) calc(22*var(--u)) calc(18*var(--u));font-size:calc(26*var(--u));line-height:1.2;
+  display:flex;flex-direction:column;align-items:center;gap:calc(10*var(--u))}
+#bars{display:flex;gap:calc(8*var(--u))}
+#bars i{width:calc(44*var(--u));height:calc(29*var(--u));border-radius:calc(7*var(--u));
+  background:#EFE6CF;box-shadow:inset 0 calc(-5*var(--u)) 0 #CFC09A}
+#bars i.on{background:#FFC21A;box-shadow:inset 0 calc(-5*var(--u)) 0 #A86B00}
+.pad{display:flex;gap:28px;margin-top:auto}
+.pad button{width:var(--button);height:var(--button);border-radius:calc(46*var(--u));background:#FFFDF5;
+  box-shadow:0 calc(11*var(--u)) 0 #C9B98F;font-size:calc(26*var(--u));line-height:1.2;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(2*var(--u))}
+.pad button:active{transform:translateY(calc(7*var(--u)));box-shadow:0 calc(4*var(--u)) 0 #C9B98F}
+.pad [data-b=rotate]{background:#FFD43B;box-shadow:0 calc(11*var(--u)) 0 #C98A00}
+.pad [data-b=rotate]:active{box-shadow:0 calc(4*var(--u)) 0 #C98A00}
+.pad svg{width:47%;pointer-events:none}
+.pad .big{width:57%}
+.frame{position:relative;flex:none;align-self:center;padding:4px;border:9px solid #B8733A;border-radius:26px;
+  background:#2F2550;box-shadow:0 0 0 4px #7F4A1E,0 10px 0 4px #5F3513}
+#board{width:calc(var(--cell)*10);height:calc(var(--cell)*20)}
+
+/* 판 위에 뜨는 것: 조작 버튼과 겹치지 않게 판 안에만 둔다 */
+#msg{position:absolute;left:0;right:0;top:36%;margin:auto;width:max-content;pointer-events:none;background:#FFFDF5;
+  border-radius:calc(24*var(--u));padding:calc(14*var(--u)) calc(26*var(--u));font-size:calc(38*var(--u))}
+.over{position:absolute;inset:0;border-radius:17px;background:rgba(47,37,80,.86);color:#FFFDF5;text-align:center;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(26*var(--u));font-size:calc(38*var(--u))}
+.over .stars{font-size:calc(82*var(--u));line-height:1.1}
+.over button{width:74%;border-radius:calc(30*var(--u));padding:calc(18*var(--u)) 0;background:#FFFDF5;color:#33261A;
+  box-shadow:0 calc(8*var(--u)) 0 #C9B98F}
+.over button.main{background:#FFD43B;box-shadow:0 calc(8*var(--u)) 0 #C98A00}
+.over button:active{transform:translateY(calc(5*var(--u)))}
+</style>
+</head>
+<body>
+<svg id="sky" aria-hidden="true" viewBox="0 0 1280 800" preserveAspectRatio="xMinYMid slice">
+  <circle cx="1040" cy="150" r="250" fill="#A3DCF7"/><circle cx="1040" cy="150" r="150" fill="#FFE27A"/>
+  <path d="M40 250C60 205 118 205 134 236C160 205 214 222 212 262C250 262 250 304 214 304H58C18 304 10 262 40 250z" fill="#fff"/>
+  <path d="M0 470C200 360 420 400 620 470C840 545 1040 400 1280 440V800H0z" fill="#A9DD7F"/>
+  <path d="M0 580C240 480 460 560 700 590C920 616 1100 520 1280 560V800H0z" fill="#79C35A"/>
+  <path d="M0 700C300 630 520 700 760 706C980 712 1120 660 1280 680V800H0z" fill="#58A544"/>
+</svg>
+
+<main id="start">
+  <h1>차곡차곡 블록</h1>
+  <div class="cards">
+    <button type="button" class="card" data-level="slow">
+      <span class="pic"><canvas aria-hidden="true"></canvas></span><b>천천히</b><span class="stars"></span><span class="go"></span>
+    </button>
+    <button type="button" class="card" data-level="normal">
+      <span class="pic"><canvas aria-hidden="true"></canvas></span><b>보통</b><span class="stars"></span><span class="go"></span>
+    </button>
+  </div>
+</main>
+
+<main id="play" hidden>
+  <div id="left" class="side">
+    <div class="pad">
+      <button type="button" data-b="left" aria-label="왼쪽으로"><svg class="big" aria-hidden="true" viewBox="0 0 24 24"><path d="M15.5 4.5L8 12L15.5 19.5" fill="none" stroke="#33261A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button type="button" data-b="right" aria-label="오른쪽으로"><svg class="big" aria-hidden="true" viewBox="0 0 24 24"><path d="M8.5 4.5L16 12L8.5 19.5" fill="none" stroke="#33261A" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+  </div>
+  <div class="frame">
+    <canvas id="board"></canvas>
+    <div id="msg" role="status" hidden>도와줄게요!</div>
+    <div id="result" class="over" hidden>
+      <div class="stars" role="img"></div>
+      <button type="button" id="again" class="main">다음 판</button>
+      <button type="button" id="home">처음으로</button>
+    </div>
+  </div>
+  <div id="right" class="side">
+    <div class="box"><span id="goal"></span><div id="bars" role="img"></div></div>
+    <div class="pad">
+      <button type="button" data-b="down"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5L12 12L19 5M5 13L12 20L19 13" fill="none" stroke="#33261A" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>내리기</button>
+      <button type="button" data-b="rotate"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M17.4 17.5A7 7 0 1 1 17.6 9" fill="none" stroke="#33261A" stroke-width="3.2" stroke-linecap="round"/><path d="M20.4 13.6L21.8 6.9L14.3 11.2z" fill="#33261A" stroke="#33261A" stroke-width="1.2" stroke-linejoin="round"/></svg>돌리기</button>
+    </div>
+  </div>
+</main>
+
+<script src="rules.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
