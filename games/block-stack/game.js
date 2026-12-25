@@ -11,6 +11,7 @@
   };
   var KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'rotate', ArrowDown: 'down' };
   var EFFECT_MS = { clear: 350, help: 500 };
+  var SOUNDS = { lock: [196], clear: [523, 784], help: [392, 523, 659], done: [523, 659, 784, 1047] };
   var TOP = 2;                                          // 보이지 않는 줄 수
 
   var board = $('#board'), pads = document.querySelectorAll('[data-b]'), cards = document.querySelectorAll('.card');
@@ -24,6 +25,27 @@
   }
   function save() {
     try { localStorage.setItem(S.KEY, JSON.stringify(store)); } catch (e) { /* 저장하지 못해도 계속 논다 */ }
+  }
+
+  // ---------- 소리 ----------
+  var audio = null;
+  function unlockAudio() {
+    var A = window.AudioContext || window.webkitAudioContext;
+    if (!audio && A) audio = new A();
+    if (audio && audio.state === 'suspended') audio.resume().catch(function () {});
+  }
+  function tones(list) {
+    if (!audio || audio.state !== 'running') return;
+    list.forEach(function (f, i) {
+      var o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + i * 0.09;
+      o.type = 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.14, t + 0.01); g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+      o.connect(g); g.connect(audio.destination); o.start(t); o.stop(t + 0.17);
+    });
+  }
+  function play(events) {                               // 한꺼번에 일어난 일은 뒤의 것만 들려준다
+    var last = events.filter(function (e) { return SOUNDS[e]; }).pop();
+    if (last) tones(SOUNDS[last]);
   }
 
   // ---------- 그리기 (한 칸을 40으로 놓고 그린다) ----------
@@ -104,6 +126,7 @@
     }));
   }
   function draw() {
+    $('#turn').hidden = !size.portrait;
     $('#start').hidden = !!game;
     $('#play').hidden = !game;
     if (!game) return drawCards();
@@ -112,11 +135,13 @@
     $('#msg').hidden = !(game.effect && game.effect.type === 'help');
     var over = game.status === 'done' && !game.effect, got = S.stars(game.helps);
     $('#result').hidden = !over;
+    $('#idle').hidden = game.status !== 'idle' || !!game.effect;
     $('#result .stars').textContent = '⭐'.repeat(got);
     $('#result .stars').setAttribute('aria-label', '별 ' + got + '개');
   }
   function fit() {
     size = S.layout(innerWidth, innerHeight);
+    if (size.portrait) letGo();
     var css = document.documentElement.style;
     css.setProperty('--cell', size.cell + 'px');
     css.setProperty('--button', size.button + 'px');
@@ -127,6 +152,9 @@
   // ---------- 진행 ----------
   function start(level) { game = S.startGame(store, level, Math.random); dirty = true; }
   function goHome() { game = null; dirty = true; }
+  function letGo() { if (game) S.releaseAll(game); }
+  function hubPaused() { return document.documentElement.hasAttribute('data-hub-paused'); }
+  function canPress() { return game && !size.portrait && !hubPaused(); }
   function look() {                                     // 이 값이 바뀌면 다시 그린다
     var p = game && game.piece, e = game && game.effect;
     return (p ? [p.kind, p.r, p.x, p.y].join() : '') + '/' + (e ? e.left : '');
@@ -135,8 +163,9 @@
     requestAnimationFrame(loop);
     var ms = now - last, events = [];
     last = now;
-    if (game) events = S.frame(game, ms);
+    if (game && !size.portrait) events = S.frame(game, ms);
     if (events.indexOf('lock') >= 0) { store = S.record(store, game); save(); }
+    play(events);
     if (dirty || events.length || look() !== seen) { dirty = false; seen = look(); draw(); }
   }
 
@@ -144,12 +173,36 @@
   cards.forEach(function (card) { card.addEventListener('click', function () { start(card.dataset.level); }); });
   $('#again').addEventListener('click', function () { start(game.level); });
   $('#home').addEventListener('click', goHome);
+  $('#resume').addEventListener('click', function () { S.resume(game); dirty = true; });
   pads.forEach(function (pad) {
-    pad.addEventListener('pointerdown', function (e) { if (game) S.press(game, pad.dataset.b, e.pointerId); });
-    pad.addEventListener('pointerup', function (e) { if (game) S.release(game, pad.dataset.b, e.pointerId); });
+    var button = pad.dataset.b;
+    function up(e) { if (game) S.release(game, button, e.pointerId); }
+    pad.addEventListener('pointerdown', function (e) {
+      if (!canPress()) return;
+      // 손가락이 버튼 밖으로 미끄러져도 뗄 때까지 이 버튼을 누른 것으로 본다
+      try { pad.setPointerCapture(e.pointerId); } catch (err) { /* 이미 뗀 손가락 */ }
+      S.press(game, button, e.pointerId);
+    });
+    pad.addEventListener('pointerup', up);
+    pad.addEventListener('lostpointercapture', up);
+    pad.addEventListener('pointercancel', letGo);
   });
-  addEventListener('keydown', function (e) { if (game && KEYS[e.key]) S.press(game, KEYS[e.key], 'key'); });
+  addEventListener('keydown', function (e) {
+    if (!KEYS[e.key]) return;
+    e.preventDefault();
+    if (!e.repeat && canPress()) S.press(game, KEYS[e.key], 'key');
+  });
   addEventListener('keyup', function (e) { if (game && KEYS[e.key]) S.release(game, KEYS[e.key], 'key'); });
+  ['pointerdown', 'pointerup', 'keydown'].forEach(function (n) { document.addEventListener(n, unlockAudio, true); });
+  document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+
+  // ---------- 멈춤과 다른 창 ----------
+  new MutationObserver(function () { if (hubPaused()) letGo(); })
+    .observe(document.documentElement, { attributes: true, attributeFilter: ['data-hub-paused'] });
+  addEventListener('blur', letGo);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) letGo(); else dirty = true; });
+  // 다른 창에서 놀았으면 여기 있던 오래된 판을 버리고 다시 읽는다
+  addEventListener('storage', function (e) { if (e.key === S.KEY || e.key === null) { store = load(); goHome(); } });
   addEventListener('resize', fit);
 
   fit();
