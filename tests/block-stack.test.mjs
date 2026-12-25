@@ -143,3 +143,38 @@ test('판이 끝난 뒤에 누르거나 시간이 흘러도 아무 일이 없다
   for (const b of ['left', 'right', 'down', 'rotate']) { S.press(g, b, 'a'); S.release(g, b, 'a'); }
   same(run(g, 1000), []); assert.equal(g.effect, null); S.resume(g); assert.equal(g.status, 'done'); assert.equal(g.lines, 3);
 });
+test('별과 다음 판 속도', () => {
+  same([0, 1, 2, 5].map(S.stars), [3, 2, 1, 1]);
+  same([[800, 3], [800, 2], [800, 1], [400, 3], [1000, 1]].map(([f, s]) => S.nextFall(f, s)), [700, 800, 900, 400, 1000]);
+});
+const reload = (st) => S.readStore(JSON.stringify(st));
+test('놓기, 줄 지우기, 도와주기 직후에 저장한 판을 그대로 이어 한다', () => {
+  const lock = game(); floor(lock); const clear = game('slow', 'I'); fill(clear, 21, [3, 4, 5, 6]); floor(clear);
+  const help = game('slow', 'O'); for (let y = 4; y < 22; y++) fill(help, y, [9]);
+  for (const g of [lock, clear, help]) {
+    run(g, 700); const b = S.startGame(reload(S.record(S.emptyStore(), g)), 'slow', rng(1));
+    for (const f of ['board', 'next', 'bag', 'lines', 'helps', 'fall', 'goal']) same(b[f], g[f], f);
+    same(b.piece, S.spawn(g.piece.kind)); assert.equal(b.effect, null); assert.equal(b.status, 'playing');
+  }
+});
+test('판이 끝나면 별, 속도, 하던 판 지우기를 한 번에 기록하고 다른 난이도는 그대로 둔다', () => {
+  const slow = game(); floor(slow); run(slow, 700); let st = S.record(S.emptyStore(), slow);
+  const g = game('normal', 'I'); fill(g, 21, [3, 4, 5, 6]); g.lines = 4; floor(g); run(g, 700); assert.equal(g.status, 'done');
+  st = reload(S.record(st, g)); assert.equal(st.stars.normal, 3); assert.equal(st.fall, 700); assert.equal(st.games.normal, null); assert.ok(st.games.slow); assert.equal(st.stars.slow, 0);
+  assert.equal(S.startGame(st, 'normal', rng(1)).fall, 700); assert.equal(S.startGame(st, 'slow', rng(1)).fall, 1000);
+  const end = game('slow', 'I'); fill(end, 21, [3, 4, 5, 6]); end.lines = 2; floor(end); run(end, 700); st = S.record(st, end);
+  assert.equal(st.stars.slow, 3); assert.equal(st.games.slow, null); assert.equal(st.fall, 700); // 천천히는 보통의 속도를 바꾸지 않는다
+});
+test('깨진 항목만 버린다', () => {
+  const mk = () => { let st = S.emptyStore(); for (const l of ['slow', 'normal']) { const g = game(l); floor(g); run(g, 700); st = S.record(st, g); } st.stars = { slow: 4, normal: 9 }; st.fall = 600; return JSON.parse(JSON.stringify(st)); };
+  for (const t of ['', 'null', '{', '[]', '{"v":2}', null]) same(S.readStore(t), S.emptyStore(), String(t));
+  for (const v of [0, 300, 1100, null, 'x', 450.5]) { const s = mk(); s.fall = v; const r = reload(s); assert.equal(r.fall, 800); assert.equal(r.stars.normal, 9); assert.ok(r.games.slow); }
+  for (const v of [-1, 1.5, null, '3']) { const s = mk(); s.stars.slow = v; const r = reload(s); assert.equal(r.stars.slow, 0); assert.equal(r.stars.normal, 9); }
+  const bad = [(g) => g.board.pop(), (g) => { g.board[3] = '...'; }, (g) => { g.board[21] = 'OOOOOOOOOO'; }, (g) => { g.board[5] = 'X.........'; }, (g) => { g.board[3] = '...TTTT...'; g.board[2] = '...TTTT...'; },
+    (g) => { g.lines = 3; }, (g) => { g.helps = g.lines + 1; }, (g) => { g.piece = 'Q'; }, (g) => { g.next = ''; }, (g) => { g.bag = 'TT'; }, (g) => { delete g.board; }];
+  bad.forEach((f, i) => { const s = mk(); f(s.games.slow); const r = reload(s); assert.equal(r.games.slow, null, 'bad ' + i); assert.ok(r.games.normal); assert.equal(r.stars.slow, 4); });
+});
+test('화면 크기 계산', () => {
+  same([[1216, 800], [1216, 740], [1216, 640]].map(([w, h]) => { const l = S.layout(w, h); return [l.cell, l.button, l.portrait]; }), [[37, 148, false], [34, 137, false], [29, 118, false]]);
+  assert.equal(S.layout(800, 1216).portrait, true);
+});

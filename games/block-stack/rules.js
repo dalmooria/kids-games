@@ -8,6 +8,7 @@
   var SIDE_WAIT = 250, SIDE_REPEAT = 80, DOWN_WAIT = 150, DOWN_REPEAT = 80;
   var LOCK = 700, LOCK_RESETS = 15;
   var EFFECT = { clear: 350, help: 500 };
+  var FALL_MIN = 400, FALL_MAX = 1000;
   var HELP_ROWS = 4, QUIET_MAX = 2;
   var LEVELS = { slow: { goal: 3, fall: 1000 }, normal: { goal: 5, fall: 800 } };
 
@@ -208,9 +209,91 @@
     return events;
   }
 
+  // ---------- 별과 속도 ----------
+  function stars(helps) { return Math.max(1, 3 - helps); }
+  function nextFall(fall, got) {
+    return Math.min(FALL_MAX, Math.max(FALL_MIN, fall + (2 - got) * 100));
+  }
+
+  // ---------- 저장 ----------
+  function emptyStore() {
+    return { v: 1, fall: LEVELS.normal.fall, stars: { slow: 0, normal: 0 }, games: { slow: null, normal: null } };
+  }
+  function whole(v, min, max) { return Number.isInteger(v) && v >= min && v <= max; }
+  function isKind(k) { return KINDS.indexOf(k) >= 0; }
+  function unpackBoard(rows) {
+    return rows.map(function (row) { return row.split('').map(function (c) { return c === '.' ? '' : c; }); });
+  }
+  function packGame(g) {
+    return {
+      board: g.board.map(function (row) { return row.map(function (c) { return c || '.'; }).join(''); }),
+      piece: g.piece.kind, next: g.next, bag: g.bag.join(''), lines: g.lines, helps: g.helps
+    };
+  }
+  function goodGame(level, s) {
+    return !!s && Array.isArray(s.board) && s.board.length === H &&
+      s.board.every(function (row) { return typeof row === 'string' && /^[IOTSZJL.]{10}$/.test(row) && row.indexOf('.') >= 0; }) &&
+      whole(s.lines, 0, LEVELS[level].goal - 1) && whole(s.helps, 0, s.lines) &&
+      isKind(s.piece) && isKind(s.next) &&
+      typeof s.bag === 'string' && s.bag.split('').every(function (k, i, all) { return isKind(k) && all.indexOf(k) === i; }) &&
+      fits(unpackBoard(s.board), spawn(s.piece));
+  }
+  // 항목마다 따로 검사해서 잘못된 것만 기본값으로 바꾼다
+  function readStore(text) {
+    var out = emptyStore(), raw = null;
+    try { raw = JSON.parse(text); } catch (e) { /* 깨진 값 */ }
+    if (!raw || raw.v !== 1) return out;
+    if (whole(raw.fall, FALL_MIN, FALL_MAX)) out.fall = raw.fall;
+    Object.keys(LEVELS).forEach(function (level) {
+      var n = raw.stars && raw.stars[level], s = raw.games && raw.games[level];
+      if (whole(n, 0, Infinity)) out.stars[level] = n;
+      if (goodGame(level, s)) {
+        out.games[level] = { board: s.board, piece: s.piece, next: s.next, bag: s.bag, lines: s.lines, helps: s.helps };
+      }
+    });
+    return out;
+  }
+  // 블록이 놓일 때마다 저장할 값. 판이 끝났으면 별, 속도, 하던 판 지우기를 함께 담는다
+  function record(store, g) {
+    var done = g.status === 'done', level = g.level;
+    var out = {
+      v: 1, fall: store.fall,
+      stars: { slow: store.stars.slow, normal: store.stars.normal },
+      games: { slow: store.games.slow, normal: store.games.normal }
+    };
+    out.games[level] = done ? null : packGame(g);
+    if (done) {
+      out.stars[level] += stars(g.helps);
+      if (level === 'normal') out.fall = nextFall(g.fall, stars(g.helps));
+    }
+    return out;
+  }
+  function startGame(store, level, random) {
+    var g = newGame(level, level === 'normal' ? store.fall : LEVELS[level].fall, random), s = store.games[level];
+    if (s) {
+      g.board = unpackBoard(s.board);
+      g.piece = spawn(s.piece);
+      g.next = s.next;
+      g.bag = s.bag.split('');
+      g.lines = s.lines;
+      g.helps = s.helps;
+    }
+    return g;
+  }
+
+  // ---------- 화면 크기 ----------
+  // w, h 는 게임 영역(게임방의 띠를 뺀 나머지). 34 = 판 바깥의 틀과 여백 양쪽
+  function layout(w, h) {
+    var cell = Math.max(1, Math.floor(Math.min((h - 50) / 20, w * 0.4 / 10)));
+    var side = (w - cell * W - 34) / 2;
+    return { cell: cell, button: Math.round(Math.min(Math.min(w, h) * 0.185, (side - 76) / 2)), portrait: w < h };
+  }
+
   root.Stack = {
-    KINDS: KINDS, LEVELS: LEVELS,
+    KINDS: KINDS, LEVELS: LEVELS, KEY: 'block_stack_v1',
     spawn: spawn, cells: cells, draw: draw, newGame: newGame, shift: shift, turn: turn,
-    press: press, release: release, releaseAll: releaseAll, frame: frame, resume: resume
+    press: press, release: release, releaseAll: releaseAll, frame: frame, resume: resume,
+    stars: stars, nextFall: nextFall, emptyStore: emptyStore, readStore: readStore, record: record, startGame: startGame,
+    layout: layout
   };
 })(self);
