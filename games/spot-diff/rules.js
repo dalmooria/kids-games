@@ -1,4 +1,4 @@
-// 틀린그림찾기 규칙: 문제 만들기, 누르기, 힌트, 별 (화면을 모른다)
+// 틀린그림찾기 규칙: 문제 만들기, 누르기, 힌트, 별, 기억 단계 (화면을 모른다)
 // 난수 rnd 는 0 이상 1 미만을 돌려주는 함수로, 밖에서 넣는다.
 //
 // 물건: { id, color, scale, flip } 또는 배움 물건 { id: 'count'|'clock'|'number'|'letter', v, item, color }. 빈자리는 null
@@ -127,5 +127,50 @@
     return list;
   }
 
-  root.SpotRules = { label: label, makeRound: makeRound, slotAt: slotAt, newPlay: newPlay, tap: tap, useHint: useHint, isDone: isDone, items: items };
+  // ---------- 3단계 기억해서 찾기 ----------
+  // 그림 하나를 보고 가린 뒤, 바뀐 물건 하나를 찾는다. 사라진 물건은 누를 곳이 없어 내지 않는다.
+  var MEM_KEY = { color: '기억: 색', swap: '기억: 다른 물건', 'new': '기억: 새로 생긴 물건' }, MEM_COUNT = [4, 4, 5, 5, 6];
+
+  function tryQuestion(type, count, scene, rnd) {
+    var before = scene.slots.map(function () { return null; }), after = before.slice(), used = {}, target = -1;
+    var order = shuffle(scene.slots.map(function (s, i) { return i; }), rnd), kind = type === 'new' ? 'only' : type;
+    for (var i = 0; i < order.length && count > 0; i++) {
+      var ids = scene.things[scene.slots[order[i]].zone].filter(function (id) {
+        return !used[id] && (target >= 0 || (fits(kind, id) && !(kind === 'swap' && used[D.THINGS[id].swap])));
+      });
+      if (!ids.length) continue;
+      var x = thing(pick(ids, rnd), rnd), y = x;
+      if (target < 0) {
+        target = order[i];
+        if (type === 'new') x = null; else y = changed(type, x, rnd);
+      }
+      [x, y].forEach(function (o) { if (o) used[o.id] = 1; });
+      before[order[i]] = x; after[order[i]] = y; count--;
+    }
+    return target < 0 || count > 0 ? null : { scene: scene.id, before: before, after: after, slot: target, type: type, key: MEM_KEY[type] };
+  }
+  function makeMemory(rnd) {
+    var all = Object.keys(MEM_KEY), types = shuffle(all.concat(pick(all, rnd), pick(all, rnd)), rnd), last;
+    return types.map(function (type, n) {
+      for (var i = 0; i < TRIES; i++) { var q = tryQuestion(type, MEM_COUNT[n], pickScene(rnd, last), rnd); if (q) { last = q.scene; return q; } }
+      throw new Error('기억 문제를 만들 수 없음: ' + type);
+    });
+  }
+
+  // lost: 틀렸거나 다시 보아서 이 문제의 별이 없음
+  function newMemory(questions) { return { qs: questions, at: 0, tries: 0, lost: false, items: [] }; }
+  function memPeek(m) { m.lost = true; }
+  function memTap(m, slot) {
+    var q = m.qs[m.at];
+    if (!q || slot < 0 || !q.after[slot]) return 'none';
+    var hit = slot === q.slot;
+    if (!hit) { m.lost = true; if (++m.tries < 2) return 'again'; }
+    m.items.push({ key: q.key, ok: !m.lost }); m.at++; m.tries = 0; m.lost = false;
+    return hit ? 'right' : 'reveal';
+  }
+
+  root.SpotRules = {
+    label: label, makeRound: makeRound, slotAt: slotAt, newPlay: newPlay, tap: tap, useHint: useHint, isDone: isDone, items: items,
+    makeMemory: makeMemory, newMemory: newMemory, memTap: memTap, memPeek: memPeek,
+  };
 })(typeof self !== 'undefined' ? self : this);

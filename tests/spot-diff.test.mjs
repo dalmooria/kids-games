@@ -137,3 +137,31 @@ test('보지 않고 모두 누르면 코인을 거의 받지 못한다', () => {
   for (let t = 0; t < N; t++) { const p = R.newPlay(base); for (const s of shuffle([...all], rnd)) { R.tap(p, s); if (R.isDone(p)) break; } got += coin(R.items(p)); }
   assert.ok(got / N > 0.005 && got / N < 0.05, String(got / N)); // 0 이면 테스트가 잘못된 것이다
 });
+
+// ---------- 3단계 기억해서 찾기 ----------
+test('기억 단계를 1,000판 만들어도 문제마다 한 자리만 바뀐다', () => {
+  const rnd = rng(21);
+  for (let t = 0; t < 1000; t++) {
+    const qs = R.makeMemory(rnd); assert.equal(J(qs.map((q) => q.after.filter(Boolean).length)), '[4,4,5,5,6]');
+    assert.equal(new Set(qs.map((q) => q.type)).size, 3);
+    qs.forEach((q, i) => {
+      if (i) assert.notEqual(q.scene, qs[i - 1].scene);
+      const s = D.SCENES.find((x) => x.id === q.scene), shown = q.after.filter(Boolean).map((o) => o.id);
+      assert.equal(J(q.after.map((o, k) => (J(o) === J(q.before[k]) ? -1 : k)).filter((k) => k >= 0)), J([q.slot])); assert.ok(q.after[q.slot]);
+      if (q.type === 'new') assert.equal(q.before[q.slot], null); else assert.equal(change(q.before[q.slot], q.after[q.slot]), q.type);
+      if (q.type === 'color') assert.ok(D.COLOR_PAIRS.some((p) => p.includes(q.before[q.slot].color) && p.includes(q.after[q.slot].color)));
+      assert.equal(q.key, { color: '기억: 색', swap: '기억: 다른 물건', new: '기억: 새로 생긴 물건' }[q.type]);
+      assert.equal(new Set(shown).size, shown.length);
+      q.after.forEach((o, k) => { if (o) assert.ok(s.things[s.slots[k].zone].includes(o.id)); });
+    });
+  }
+});
+test('기억 단계: 처음에 맞히면 별, 틀리면 한 번 더, 또 틀리면 정답을 알려 준다', () => {
+  const m = R.newMemory(R.makeMemory(rng(2))), q = () => m.qs[m.at], right = () => q().slot;
+  const wrong = () => all.find((i) => q().after[i] && i !== right()), empty = () => all.find((i) => !q().after[i]);
+  assert.equal(R.memTap(m, empty()), 'none'); assert.equal(R.memTap(m, -1), 'none'); assert.equal(R.memTap(m, right()), 'right');
+  assert.equal(R.memTap(m, wrong()), 'again'); assert.equal(R.memTap(m, right()), 'right');
+  assert.equal(R.memTap(m, wrong()), 'again'); assert.equal(R.memTap(m, wrong()), 'reveal');
+  R.memPeek(m); assert.equal(R.memTap(m, right()), 'right'); assert.equal(R.memTap(m, right()), 'right');
+  assert.equal(J(m.items.map((i) => i.ok)), '[true,false,false,false,true]'); assert.equal(m.items[0].key, m.qs[0].key); assert.equal(R.memTap(m, 0), 'none');
+});
