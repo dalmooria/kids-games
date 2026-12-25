@@ -13,6 +13,7 @@
   try { ahead = Math.min(99, Math.max(0, Math.floor(Number(new URLSearchParams(root.parent.location.search).get('nextday')) || 0))); } catch (e) { /* 게임방 밖 */ }
   var inHub = root.top !== root, today = '', left = Infinity, heard = null;
   function read(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+  app.refresh = refresh;
   function refresh() {
     var now = new Date(), real = C.dayOf(now);
     now.setDate(now.getDate() + ahead);
@@ -33,7 +34,7 @@
   var now = null, timers = [];
   app.show = function (name, props) {
     if (now && now.leave) now.leave();
-    timers = []; letGo(); app.hush();
+    timers = []; calm = null; letGo(); app.hush();
     body.dataset.screen = name;
     app.game.busy = name === 'hatch' || name === 'name';      // 장면이 나오는 동안에는 규칙이 멈춘다
     now = app.screens[name];
@@ -47,6 +48,14 @@
   };
   // 게임방이 멈추면 함께 멈추는 예약. 화면이 바뀌면 사라진다
   app.later = function (ms, fn) { timers.push({ ms: ms, fn: fn }); };
+  // 새로 누르는 손이 ms 동안 없으면 fn. 알을 두드리던 손이 바뀐 화면의 버튼을 누르지 않게 한다. 닿아 있기만 한 손바닥은 막지 않는다
+  var calm = null, still = 0;
+  app.calm = function (ms, fn) { calm = { ms: ms, fn: fn }; };
+  document.addEventListener('pointerdown', function () { still = 0; }, true);
+  function runCalm(ms) {
+    still += ms;
+    if (calm && still >= calm.ms) { var c = calm; calm = null; c.fn(); }
+  }
   function runTimers(ms) {
     var due = [];
     timers = timers.filter(function (t) { t.ms -= ms; if (t.ms > 0) return true; due.push(t); return false; });
@@ -61,11 +70,12 @@
     requestAnimationFrame(loop);
     var ms = Math.max(0, Math.min(T.maxFrameMs, at - last));
     last = at;
+    if (hubPaused()) return;                      // 게임방은 멈출 때 이미 예약된 한 프레임을 막지 못한다
     second += ms; left = Math.max(0, left - ms / 1000);
     if (second >= 1000) { second = 0; refresh(); }
     if (portrait()) return;                       // 게임방의 시간은 세로에서도 흐른다
     if (words > 0) { words -= ms; if (words <= 0) app.hush(); }
-    runTimers(ms); runHeld(ms);
+    runTimers(ms); runHeld(ms); runCalm(ms); runSlow(ms);
     var ev = K.tick(app.game, ms, left, today, app.random);
     if (ev.length) app.save();
     if (now.frame) now.frame(ms, ev);
@@ -76,9 +86,9 @@
   // ---------- 누르기 ----------
   // 다른 손가락이 닿아 있으면 click 이 오지 않으므로 손가락마다 직접 받는다. 한 자리는 한 손가락만 받는다
   // how.tap() / how.hold = { ms, on() 지금 받을지, move(0~1), done() }
-  var held = [];                                  // 지금 눌린 자리들
+  var held = [], rubs = [];                       // 지금 눌린 자리들, 문지르는 자리들
   function deaf() { return hubPaused() || portrait(); }
-  function letGo() { held.slice().forEach(function (h) { h.drop(); }); }
+  function letGo() { held.slice().forEach(function (h) { h.drop(); }); rubs.forEach(function (stop) { stop(); }); }
   app.press = function (el, how) {
     var grip = null;
     function inside(e, room) { var r = el.getBoundingClientRect(); return e.clientX >= r.left - room && e.clientX <= r.right + room && e.clientY >= r.top - room && e.clientY <= r.bottom + room; }
@@ -91,7 +101,7 @@
     }
     el.addEventListener('pointerdown', function (e) {
       if (grip || deaf()) return;
-      grip = { id: e.pointerId, t: 0, over: false, drop: drop, hold: how.hold && how.hold.on() ? how.hold : null };
+      grip = { el: el, id: e.pointerId, t: 0, over: false, drop: drop, hold: how.hold && how.hold.on() ? how.hold : null };
       held.push(grip); el.classList.add('down');
       try { el.setPointerCapture(e.pointerId); } catch (err) { /* 이미 뗀 손가락 */ }
     });
@@ -108,37 +118,53 @@
     el.addEventListener('click', function (e) { if (e.detail === 0 && how.tap && !deaf()) how.tap(e); });   // 키보드
     return el;
   };
+  // 두드리기: 닿는 손가락마다 센다. 한 손을 대고 있어도 다른 손으로 두드릴 수 있다
+  app.knock = function (el, fn) { el.addEventListener('pointerdown', function (e) { if (!deaf()) fn(e); }); };
   function runHeld(ms) {
     held.slice().forEach(function (g) {
       if (!g.hold || g.over) return;
+      if (!g.el.isConnected || !g.hold.on()) { g.drop(); return; }      // 누르는 사이에 접었거나 잠들었다
       g.t += ms;
       if (g.hold.move) g.hold.move(Math.min(1, g.t / g.hold.ms));
       if (g.t >= g.hold.ms) { g.over = true; g.hold.done(); }
     });
   }
-  // 문지르기: 넓은 자리 하나에서 받고, 손가락이 어디 있는지는 부른 쪽이 본다. fn(움직인 거리, 이벤트)
-  app.rub = function (el, fn) {
+  // 문지르기: 넓은 자리 하나에서 받고, 손가락이 어디 있는지는 부른 쪽이 본다. fn(움직인 거리, 이벤트), end() 은 모두 뗐을 때
+  app.rub = function (el, fn, end) {
     var at = {};
+    function lift(id) { if (id) delete at[id]; else at = {}; if (!Object.keys(at).length) end(); }
+    rubs.push(function () { lift(); });
     el.addEventListener('pointerdown', function (e) { if (!deaf()) { at[e.pointerId] = [e.clientX, e.clientY]; fn(0, e); } });
     el.addEventListener('pointermove', function (e) {
       var p = at[e.pointerId];
       if (!p || deaf()) return;
+      if (e.pointerType === 'mouse' && !e.buttons) { lift(e.pointerId); return; }        // 화면 밖에서 뗀 마우스
       at[e.pointerId] = [e.clientX, e.clientY];
       fn(Math.hypot(e.clientX - p[0], e.clientY - p[1]), e);
     });
-    ['pointerup', 'pointercancel'].forEach(function (n) { root.addEventListener(n, function (e) { delete at[e.pointerId]; }); });
+    ['pointerup', 'pointercancel'].forEach(function (n) { root.addEventListener(n, function (e) { if (at[e.pointerId]) lift(e.pointerId); }); });
   };
   root.addEventListener('blur', letGo);           // 다른 창에 다녀오면 손을 뗀 것을 모를 수 있다
 
   // ---------- 그림 ----------
-  // 그림을 못 불러오면 같은 자리에 이모지를 보여 준다
+  // 그림을 못 불러오거나 너무 늦으면 같은 자리에 이모지를 보여 준다. 늦게라도 오면 그림으로 바꾼다
+  var slow = [];
+  function runSlow(ms) {
+    slow = slow.filter(function (x) {
+      if (x.img.dataset.src !== x.src || x.img.complete) return false;
+      x.t += ms;
+      if (x.t < T.slowMs) return true;
+      x.box.classList.add('fail'); return false;
+    });
+  }
   app.paint = function (box, src, emoji) {
     var img = box.querySelector('img');
     if (!img) { img = new Image(); img.alt = ''; img.draggable = false; box.prepend(img); }
     if (img.dataset.src === src) return box;
     img.dataset.src = src; box.dataset.emoji = emoji; box.classList.remove('fail');
+    img.onload = function () { if (img.dataset.src === src) box.classList.remove('fail'); };
     img.onerror = function () { if (img.dataset.src === src) box.classList.add('fail'); };
-    img.src = src;
+    img.src = src; slow.push({ box: box, img: img, src: src, t: 0 });
     return box;
   };
   app.dino = function (box, d, pose) { return app.paint(box, D.art(d.kind, d.color, pose), d.kind === 'trex' ? '🦖' : '🦕'); };
@@ -156,6 +182,7 @@
     });
     return wait;
   };
+  app.loaded = function (list) { return list.every(function (src) { return kept[src] && kept[src].complete; }); };
   app.el = function (tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; if (tag === 'button') e.type = 'button'; return e; };
   app.replay = function (el, cls) { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };   // 움직임을 처음부터 다시
   app.kind = function (id) { return D.DINOS.filter(function (k) { return k.id === id; })[0]; };
@@ -202,7 +229,7 @@
   };
   ['pointerdown', 'pointerup', 'keydown'].forEach(function (n) { document.addEventListener(n, unlock, true); });
   new MutationObserver(function () {
-    if (hubPaused()) { letGo(); if (audio) audio.suspend().catch(function () {}); } else unlock();
+    if (hubPaused()) { letGo(); if (audio) audio.suspend().catch(function () {}); } else { refresh(); unlock(); }
   }).observe(page, { attributes: true, attributeFilter: ['data-hub-paused'] });
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 

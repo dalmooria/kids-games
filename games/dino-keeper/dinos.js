@@ -14,7 +14,8 @@
     storeHearts: 12,          // 알에 모이는 하트의 최대
     warmTimes: 3,             // 알을 품는 횟수
     hatchTaps: 6, autoTapMs: 300, openMs: 5000,               // 태어나는 장면
-    duskSec: 60, glowSec: 240, startSec: 120, autoSec: 30,    // 남은 놀이 시간(초)
+    duskSec: 60, glowSec: 270, startSec: 120, autoSec: 30,    // 남은 놀이 시간(초). 빛난 뒤 손을 놓고 있으면 2분 뒤 쉬는 화면이 뜬다
+    calmMs: 800, twiceMs: 400, slowMs: 3000, artMs: 10000,    // 두드리던 손이 멈춘 것으로 볼 시간, 두 번 누른 것으로 볼 시간, 그림이 늦으면 이모지로 바꿀 시간, 새끼 그림이 없으면 알을 못 깨우는 시간
     bites: 3, shotMs: 1000, spots: 4, warmMs: 2000            // 돌보기 하나에 드는 손길
   };
 

@@ -1,7 +1,7 @@
 // 공룡 키우기 화면: 만난 공룡을 모아 보는 공룡 동산
 (function (root) {
   'use strict';
-  var K = root.Keeper, app = root.DinoApp, el = app.el;
+  var K = root.Keeper, T = root.DinoData.TUNE, app = root.DinoApp, el = app.el;
   var $ = function (q) { return document.querySelector(q); };
 
   function bornText(d) {
@@ -41,6 +41,8 @@
     }
     card.append(box);
     $('#park').append(card);
+    card.classList.add('hold');                   // 공룡을 두 번 누른 손이 막 열린 카드의 버튼을 누르지 않게 한다
+    app.calm(T.twiceMs, function () { card.classList.remove('hold'); });
     var on = $('#card .row .on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
   }
   function closeCard() { var c = $('#card'); if (c) c.remove(); }
@@ -67,6 +69,6 @@
       var one = props.id && K.find(s, props.id);
       if (one) openCard(one.kind, one.id);
     },
-    frame: function (ms, ev) { if (ev.indexOf('dusk') >= 0) app.show('nest', { say: '해가 졌어요. 이불을 덮어 주세요' }); }
+    frame: function (ms, ev) { if (ev.indexOf('dusk') >= 0) app.show('nest', { say: app.game.asleep ? '' : '해가 졌어요. 이불을 덮어 주세요' }); }
   };
 })(self);

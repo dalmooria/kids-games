@@ -14,8 +14,8 @@
     document.querySelectorAll('#cracks path').forEach(function (line, i) { if (i < STAGES[n]) line.classList.add('on'); });
   }
   function tap() {
-    // 새끼 그림이 아직이면 마지막 한 번을 잠깐 미룬다. 3초가 지나면 그냥 간다
-    if (h.phase === 'tap' && h.taps === T.hatchTaps - 1 && wait.left > 0 && since < 3000) { app.replay($('#shell'), 'hit'); return; }
+    // 새끼 그림이 아직이면 마지막 한 번을 잠깐 미룬다. 더 늦으면 이모지로 간다
+    if (h.phase === 'tap' && h.taps === T.hatchTaps - 1 && wait.left > 0 && since < T.slowMs) { app.replay($('#shell'), 'hit'); return; }
     react(K.tapHatch(h));
   }
   function react(ev) {
@@ -69,7 +69,7 @@
       app.prop($('#shell .pic'), 'egg');
       ['#upper', '#lower', '#baby'].forEach(function (q) { app.dino($(q + ' .pic'), p, 'hatch'); });
       if (p.parent) { var pic = el('div', 'pic parent'); box.insertBefore(app.dino(pic, p.parent, 'adult-happy'), $('#stage')); }
-      app.press($('#stage'), { tap: tap });
+      app.knock($('#stage'), tap);
       app.sound('egg');
     },
     frame: function (ms) {
@@ -98,10 +98,14 @@
       function choose(n) {
         if (baby) baby.name = n; else K.startFirst(s, props.kind, n, app.today());
         app.save(); app.sound('heart');
-        app.show('nest', { say: props.parent ? app.josa(props.parent.name, '은', '는') + ' 공룡 동산으로 갔어요' : app.josa(n, '이', '가') + ' 자고 있어요. 톡 눌러 깨워요' });
+        app.show('nest', { say: props.parent ? app.josa(props.parent.name, '은', '는') + ' 공룡 동산으로 갔어요' : app.josa(n, '이', '가') + (app.game.asleep ? ' 자고 있어요. 톡 눌러 깨워요' : ' 보금자리에 왔어요!') });
       }
       app.press(again, { tap: function () { app.sound('tap'); offer(); } });
       offer();
+      // 알을 두드리던 손이 이름까지 골라 버리지 않게, 손이 멈춘 뒤에 이름을 보여 준다
+      box.classList.add('hold');
+      app.calm(T.calmMs, function () { app.hush(); box.classList.remove('hold'); });
+      app.later(3000, function () { if (box.classList.contains('hold')) app.say('손을 잠깐 멈추면 이름이 나와요'); });
     }
   };
 })(self);

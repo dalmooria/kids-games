@@ -82,7 +82,8 @@
       ev.push('egg');
     }
     var glow = eggReady(s.egg, today) && left > (g.glow ? T.startSec : T.glowSec);
-    if (glow && !g.glow) ev.push('glow');
+    if (glow !== g.glow) ev.push(glow ? 'glow' : 'dim');
+    if (glow) s.want = null;                      // 어제 바라던 것이 남아 있어도 알이 먼저다
     g.glow = glow;
     if (glow || s.want) return ev;
     g.rest -= ms;

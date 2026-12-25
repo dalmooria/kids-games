@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import vm from 'node:vm';
 const src = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const real = { self: {} }; vm.runInNewContext(src('games/dino-keeper/dinos.js'), real);
@@ -122,10 +122,11 @@ test('열면 늘 자고 있고, 바라던 것과 하트가 이어진다', () => 
   const g = open(); care(g, 3); run(g, 10000); const n = reload(g, D2); assert.ok(n.asleep); same(n.store, g.store); same(run(n, 60000, D2), []);
   n.store.want = null; same(run(n, 60000, D2), []); assert.equal(n.store.want, null);
 });
-test('준비된 알은 4분 넘게 남아야 빛나고, 빛난 뒤에는 2분까지 기다린다', () => {
+test('준비된 알은 4분 30초 넘게 남아야 빛나고, 빛난 뒤에는 2분까지 기다린다', () => {
   const g = open(); care(g, 8); run(g, 100); g.store.egg.warm = 3;
-  run(g, 100, D1, 240); assert.ok(!g.glow); assert.ok(run(g, 100, D1, 241).includes('glow')); g.store.want = null; same(run(g, 60000, D1, 130), []);
-  assert.ok(K.canStart(g, 121)); assert.ok(!K.canStart(g, 120)); run(g, 100, D1, 120); assert.ok(!g.glow); assert.ok(run(g, 20000, D1, 110).includes('want'));
+  run(g, 100, D1, 270); assert.ok(!g.glow); g.store.want = { type: 'sick' };
+  assert.ok(run(g, 100, D1, 271).includes('glow')); assert.equal(g.store.want, null); same(run(g, 60000, D1, 130), []);
+  assert.ok(K.canStart(g, 121)); assert.ok(!K.canStart(g, 120)); same(run(g, 100, D1, 120), ['dim']); assert.ok(!g.glow); assert.ok(run(g, 20000, D1, 110).includes('want'));
 });
 test('장면이 나오는 동안에는 해가 지지 않는다', () => { const g = open(); g.busy = true; same(run(g, 1000, D1, 20), []); g.busy = false; same(run(g, 100, D1, 20), ['dusk']); });
 
@@ -183,4 +184,16 @@ test('알이 깨진 값이면 알만 버리고 다시 낳을 수 있다', () => 
 test('동산은 종류마다 한 칸이고 색이 다른 공룡이 함께 있다', () => {
   const s = saved(); s.dinos.push({ ...s.dinos[0], id: 9, color: 2 }); const p = K.park(s);
   assert.equal(p.length, 10); same(p[0].dinos.map((d) => d.id), [1, 9]); assert.equal(p.filter((c) => c.dinos.length).length, 2);
+});
+
+test('그림: dinos.js 에 있는 공룡은 색마다 9장, 물건과 배경은 12장이고 모두 가볍다', () => {
+  const size = (p) => statSync(new URL('../games/dino-keeper/' + p, import.meta.url)).size;
+  for (const d of DATA.DINOS) for (let c = 0; c <= d.colors; c++) for (const p of DATA.POSES) assert.ok(size(DATA.art(d.id, c, p)) < 60 * 1024, `${d.id}-${c} ${p}`);
+  for (const p of ['egg', 'meat', 'fish', 'leaf', 'berry', 'syringe', 'sponge', 'ball', 'blanket', 'spot']) assert.ok(size(`art/props/${p}.webp`) < 60 * 1024, p);
+  for (const p of ['nest', 'park']) assert.ok(size(`art/props/${p}.webp`) < 250 * 1024, p);
+});
+test('데이터: 공룡과 이름이 겹치지 않고 처음 고를 공룡이 있다', () => {
+  const ids = [...DATA.DINOS].map((d) => d.id); assert.equal(new Set(ids).size, ids.length); assert.ok(ids.every((id) => KINDS.includes(id)));
+  assert.ok(DATA.DINOS.some((d) => d.starter)); assert.ok(DATA.DINOS.every((d) => d.name && d.fact && DATA.FOODS[d.diet]));
+  assert.ok(DATA.NAMES.length >= 40); assert.equal(new Set(DATA.NAMES).size, DATA.NAMES.length); assert.ok(DATA.NAMES.every((n) => n.length <= 8));
 });

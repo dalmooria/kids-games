@@ -25,8 +25,8 @@
   var TOOLS = [['feed', 'meat', '먹이'], ['sick', 'syringe', '주사'], ['clean', 'sponge', '청소'], ['play', 'ball', '놀기']];
   var EMOJI = { pet: '🤚', song: '🎵' };
   var NOTES = [['note1', '#F2566B'], ['note2', '#F5A524'], ['note3', '#3FA7D6']];
-  var SPOTS = [[520, 66], [1010, 130], [1090, 36], [700, -20]];      // 배경 그림(1344x756)에서 왼쪽, 바닥에서 높이
-  var ready = false, body, eggPic, mode, acting, spots, sponge, rubbed, counts, warmSay;
+  var SPOTS = [[520, 66], [1010, 130], [1090, 36], [700, -8]];      // 배경 그림(1344x756)에서 왼쪽, 바닥에서 높이
+  var ready = false, body, eggPic, mode, acting, spots, sponge, rubbed, counts, warmSay, turn = 0, pics = [], waited = 0;
 
   function world() { return $('#world'); }
   function game() { return app.game; }
@@ -34,6 +34,8 @@
   function want() { return game().store.want; }
   function wants(type) { return !!want() && want().type === type; }
   function move(cls) { app.replay(body, cls); app.later(950, function () { body.classList.remove(cls); }); }
+  // 하던 것을 접으면 사라지는 예약. 공을 던지고 다른 놀이로 바꾸면 앞의 공은 없던 일이 된다
+  function soon(ms, fn) { var n = turn; app.later(ms, function () { if (n === turn) fn(); }); }
   function clear(q) { document.querySelectorAll(q).forEach(function (e) { e.remove(); }); }
 
   // 공룡 둘레에 하트나 반짝이를 띄운다
@@ -74,7 +76,7 @@
       tap: tapEgg,
       hold: { ms: T.warmMs, on: function () { return wants('warm') && !game().asleep && !acting; }, move: function (v) { ring('#eggring', v); }, done: warmed }
     });
-    app.rub(world(), rub);
+    app.rub(world(), rub, function () { clear('#sponge'); sponge = null; });
   }
   function ring(q, v) {
     var box = $(q), r = box && box.querySelector('.ring');
@@ -106,7 +108,7 @@
     $('#egg').classList.toggle('cold', !g.asleep && wants('warm'));
 
     // 말풍선
-    var bubble = $('#bubble'), key = g.asleep || acting || mode === 'shot' ? '' : data.want;
+    var bubble = $('#bubble'), key = g.asleep || acting ? '' : data.want;
     bubble.hidden = !key;
     if (bubble.dataset.key !== key) {
       bubble.dataset.key = key; bubble.textContent = '';
@@ -125,7 +127,7 @@
     if (wants('clean') && !spots) {
       spots = SPOTS.map(function (p) {
         var e = el('div', 'spot pic');
-        e.style.left = 'calc(var(--p)*' + p[0] + ')'; e.style.bottom = 'calc(var(--p)*' + p[1] + ')';
+        e.style.left = 'min(calc(var(--p)*' + p[0] + '),calc(100vw - var(--p)*200))'; e.style.bottom = 'calc(var(--p)*' + p[1] + ')';
         world().insertBefore(app.prop(e, 'spot'), $('#night'));
         return { el: e, dirt: 1 };
       });
@@ -156,7 +158,7 @@
     (list || []).forEach(function (x) { box.append(make(x)); });
   }
   function stop() {                               // 하던 것을 접는다
-    mode = null; rubbed = 0; tray(null);
+    turn++; mode = null; rubbed = 0; tray(null);
     clear('#target,#ball,#hand,#sponge'); sponge = null;
     ring('#eggring', 0);
   }
@@ -185,16 +187,16 @@
     draw();
   }
 
-  // 들어주었다: 하트를 올리고 저장한다
-  function finish(text) {
-    var ev = K.satisfy(game());
+  // 다 했다: 바라던 바로 그것이면 하트를 올리고 저장한다. 혼자 놀던 사이에 다른 것을 바라기 시작했으면 그것은 그대로 남는다
+  function finish(text, type, item) {
+    var ev = wants(type) && want().item === item ? K.satisfy(game()) : [];
     app.save(); stop(); acting = true;
     move('joy'); app.say(text); app.sound('heart'); sparkle('💗', ev.indexOf('heart') >= 0 ? 3 : 1);
     app.later(1000, function () {
       acting = false;
       if (ev.indexOf('step') >= 0) { app.sound('grow'); app.say('쑥쑥! 키가 자랐어요'); sparkle('✨', 5); }
       if (ev.indexOf('grown') >= 0) { app.sound('born'); app.say('우아, ' + app.josa(me().name, '이', '가') + ' 어른이 되었어요!'); sparkle('🎉', 6); }
-      if (ev.indexOf('full') >= 0) { app.sound('egg'); app.say('알이 푹 자고 있어요. 내일 만나요'); }
+      if (ev.indexOf('full') >= 0) { app.sound('egg'); app.say(K.eggReady(game().store.egg, app.today()) ? '알에 하트가 가득 찼어요!' : '알이 푹 자고 있어요. 내일 만나요'); }
       draw();
     });
     draw();
@@ -208,11 +210,11 @@
     var food = app.prop(el('i', 'pic'), x), n = 0;
     food.id = 'food'; $('#dino').append(food);
     (function bite() {
-      app.later(480, function () {
+      soon(480, function () {
         n++; app.sound('bite'); move('chomp');
         food.firstChild.style.clipPath = 'circle(' + Math.max(0, 62 - n * 62 / T.bites) + '% at 40% 60%)';
         if (n < T.bites) bite();
-        else app.later(420, function () { food.remove(); acting = false; finish('냠냠, 맛있어요!'); });
+        else soon(420, function () { food.remove(); acting = false; finish('냠냠, 맛있어요!', 'feed', x); });
       });
     })();
   }
@@ -228,8 +230,9 @@
       app.press(ball, { tap: function () {
         if (ball.classList.contains('fly')) return;
         ball.className = 'fly'; app.sound('ball');
-        app.later(380, function () { app.sound('ball'); move('chomp'); });
-        app.later(820, function () { ball.className = 'wait'; if (++counts >= 3) finish('공놀이 재미있어요!'); });
+        if (++counts >= 3) acting = true;
+        soon(380, function () { app.sound('ball'); move('chomp'); });
+        soon(820, function () { ball.className = 'wait'; if (counts >= 3) finish('공놀이 재미있어요!', 'play', x); });
       } });
       world().append(ball); app.say('공을 톡 눌러요');
     } else if (x === 'pet') {
@@ -240,10 +243,11 @@
         var b = el('button', 'pick note', '♪');
         b.style.background = n[1];
         return app.press(b, { tap: function () {
+          if (acting) return;
           app.sound(n[0]); move('sway'); sparkle('🎵', 1);
           if (b.classList.contains('done')) return;
           b.classList.add('done');
-          if (++counts >= NOTES.length) app.later(600, function () { finish('노래가 정말 좋아요!'); });
+          if (++counts >= NOTES.length) { acting = true; soon(600, function () { finish('노래가 정말 좋아요!', 'play', x); }); }
         } });
       });
       app.say('세 가지 소리를 들려주세요');
@@ -261,7 +265,7 @@
     app.press(t, { hold: { ms: T.shotMs, on: function () { return wants('sick') && !acting; }, move: function (v) { ring('#target', v); }, done: function () {
       var p = el('i'); p.id = 'plaster'; $('#dino').append(p);
       app.later(4000, p.remove.bind(p));
-      app.sound('shot'); finish('잘 참았어요!');
+      app.sound('shot'); finish('잘 참았어요!', 'sick');
     } }, tap: function () { app.say('반짝이는 곳을 꾹 누르고 있어요'); } });
     world().append(t); app.say('반짝이는 곳을 꾹 눌러요');
   }
@@ -270,7 +274,8 @@
     var g = game();
     if (g.asleep || acting) return;
     var x = e.clientX, y = e.clientY;
-    if (spots) {
+    if (spots && mode !== 'pet') {
+      if (!d) return;                             // 그냥 톡 누른 것
       var w = world().getBoundingClientRect();
       if (!sponge) { sponge = app.prop(el('div', 'pic'), 'sponge'); sponge.id = 'sponge'; world().append(sponge); }
       sponge.style.left = x - w.left + 'px'; sponge.style.top = y - w.top + 'px';
@@ -282,23 +287,25 @@
         if (Math.ceil(s.dirt * 4) < was) app.sound('rub');
         if (s.dirt <= 0) sparkle('✨', 2, s.el);
       });
-      if (spots.every(function (s) { return s.dirt <= 0; })) finish('반짝반짝 깨끗해졌어요!');
+      if (spots.every(function (s) { return s.dirt <= 0; })) finish('반짝반짝 깨끗해졌어요!', 'clean');
     } else if (mode === 'pet') {
       var b = body.getBoundingClientRect(), was = Math.floor(rubbed / 180);
       if (x < b.left || x > b.right || y < b.top || y > b.bottom) return;
       rubbed += d || 60;                          // 톡톡 두드려도 된다
       if (Math.floor(rubbed / 180) > was) { app.sound('pet'); sparkle('💛', 1); }
-      if (rubbed >= 800) finish('기분이 정말 좋아요!');
+      if (rubbed >= 800) finish('기분이 정말 좋아요!', 'play', 'pet');
     }
   }
 
   function warmed() {
     ring('#eggring', 0); app.replay(eggPic, 'wiggle'); app.sound('egg');
-    finish(game().store.egg.warm + 1 >= T.warmTimes ? '알이 아주 따뜻해졌어요!' : '알이 따뜻해졌어요. 꿈틀!');
+    finish(game().store.egg.warm + 1 >= T.warmTimes ? '알이 아주 따뜻해졌어요!' : '알이 따뜻해졌어요. 꿈틀!', 'warm');
   }
   function tapEgg() {
     var g = game(), e = g.store.egg;
     if (!e || acting) return;
+    app.refresh();                                // 다른 창에서 놀아 시간이 줄었을 수 있다
+    if (!g.asleep && K.canStart(g, app.left()) && !app.loaded(pics) && waited < T.artMs) { app.replay(eggPic, 'wiggle'); app.sound('knock'); app.say('알이 곧 깨어나요. 조금만 기다려요'); return; }
     if (!g.asleep && K.canStart(g, app.left())) { app.show('hatch', { kind: e.kind, color: e.color, parent: K.find(g.store, e.parent) }); return; }
     app.replay(eggPic, 'wiggle');
     if (K.eggReady(e, app.today())) { app.sound('yawn'); app.say(g.asleep && !g.dusk ? '공룡을 먼저 깨워 주세요' : '조금 더 자고 싶대요. 다음에 깨워 주세요'); return; }
@@ -331,12 +338,12 @@
     if (!e || e.warm < T.warmTimes) return;
     var p = K.find(s, e.parent), list = [D.art(e.kind, e.color, 'hatch'), D.art(e.kind, e.color, 'baby-happy')];
     if (p) list.push(D.art(p.kind, p.color, 'adult-happy'));
-    app.preload(list);
+    pics = list; app.preload(list);
   }
 
   app.screens.nest = {
     enter: function (props) {
-      build(); acting = false; warmSay = false;
+      build(); acting = false; warmSay = false; waited = 0;
       clear('.fx,#food,#plaster'); body.classList.remove('joy', 'tilt', 'chomp', 'sway');
       stop(); draw(); prepare();
       var d = me(), poses = (d.grown ? ['adult-happy', 'adult-sad', 'adult-sick', 'adult-sleep'] : ['baby-happy', 'baby-sad', 'baby-sick', 'baby-sleep']);
@@ -344,6 +351,7 @@
       if (props.say) app.say(props.say);
     },
     frame: function (ms, ev) {
+      if (game().glow && !app.loaded(pics)) waited += ms;
       if (!ev.length) return;
       prepare(); draw();
       if (ev.indexOf('egg') >= 0) { app.sound('egg'); app.say('우아, 알을 낳았어요!'); sparkle('✨', 5, $('#eggtap')); }
