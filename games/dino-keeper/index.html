@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>공룡 키우기</title>
+<script src="../../shared/guard.js"></script>
+<style>
+/* --bar 는 아래 버튼 띠, --s 는 그 위 장면의 높이, --w 는 배경 그림의 폭, --p 는 배경 그림(1344x756)의 1점 */
+:root{--bar:clamp(148px,20vh,172px);--s:calc(100vh - var(--bar));--w:max(100vw,calc(var(--s)*1.7778));--p:calc(var(--w)/1344);
+  --ink:#4A3222;--paper:#FFFBF0;--edge:#C9A777}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body,button{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:#CB935A;color:var(--ink);font-family:"Jua","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
+html[data-hub-paused] *,html[data-hub-paused] *::before,html[data-hub-paused] *::after{animation-play-state:paused!important}
+[hidden]{display:none!important}
+button{border:0;padding:0;font:inherit;color:inherit;background:none;cursor:pointer}
+button:focus-visible{outline:5px solid #F97316;outline-offset:4px}
+img{display:block;width:100%;height:100%;object-fit:contain;pointer-events:none}
+.pic{position:relative;pointer-events:none}
+.pic.fail img{visibility:hidden}
+.pic.fail::after{content:attr(data-emoji);position:absolute;inset:0;display:grid;place-items:center;font-size:12vh}
+.screen{position:fixed;inset:0;display:none}
+body[data-screen=first] #first,body[data-screen=nest] #nest,body[data-screen=hatch] #hatch,
+body[data-screen=name] #name,body[data-screen=park] #park{display:block}
+.field{background:#CFE3A0 url(art/props/park.webp) center bottom/cover}
+h1{margin:0;font-size:clamp(38px,7vh,54px);text-align:center;text-shadow:0 0 12px #fff,0 0 12px #fff}
+.pill{background:var(--paper);border-radius:999px;box-shadow:0 6px 0 var(--edge)}
+.pill.down,.card.down,.tool.down,.pick.down{transform:translateY(5px);box-shadow:0 1px 0 var(--edge)}
+
+/* 처음 고르기, 이름 */
+#first h1,#name h1{padding-top:5vh}
+.cards{display:flex;justify-content:center;gap:36px;margin-top:5vh}
+.card{width:clamp(260px,26vw,340px);background:var(--paper);border-radius:36px;box-shadow:0 9px 0 var(--edge);padding:18px 14px 22px;font-size:28px}
+.card .pic{height:42vh}
+.card small{display:block;margin-top:6px;font-size:20px;opacity:.7}
+#name .who{position:absolute;left:6vw;bottom:6vh;width:min(38vw,64vh);aspect-ratio:1}
+#name .parent{position:absolute;left:33vw;bottom:8vh;width:30vh;aspect-ratio:1;animation:leave 2.6s .6s ease-in both}
+#name .picks{position:absolute;right:5vw;top:17vh;width:46vw;display:grid;grid-template-columns:1fr 1fr;gap:16px 22px}
+#name .picks button{height:max(120px,17vh);font-size:clamp(34px,5.6vh,44px);border-radius:32px}
+#name .again{position:absolute;right:5vw;bottom:4vh;width:46vw;height:72px;font-size:26px;background:#FFE08A}
+
+/* 보금자리 */
+#scene{position:absolute;left:0;right:0;top:0;height:var(--s);overflow:hidden}
+#world{position:absolute;left:0;bottom:0;width:var(--w);height:calc(var(--p)*756);background:url(art/props/nest.webp) 0 0/100% 100%}
+#world>*{position:absolute}
+/* 둥지 앞쪽 테두리를 한 번 더 덮어 알이 둥지 안에 들어 있게 보인다 */
+#rim{inset:0;background:url(art/props/nest.webp) 0 0/100% 100%;pointer-events:none;
+  clip-path:polygon(9.8% 72%,14.8% 73.5%,17.5% 77.8%,24.2% 80%,30.5% 78%,33.8% 73.5%,38.4% 72%,38.4% 93%,9.8% 93%)}
+#egg{left:calc(var(--p)*151);bottom:calc(var(--p)*118);width:calc(var(--p)*348);height:calc(var(--p)*348);clip-path:inset(20% 20% 4% 20%)}
+#egg .pic{width:100%;height:100%;transform-origin:50% 90%}
+#eggring{left:calc(var(--p)*250);bottom:calc(var(--p)*250)}
+#dino{left:calc(var(--p)*570);bottom:calc(var(--p)*28);width:calc(var(--p)*510);height:calc(var(--p)*510);transform-origin:50% 93.75%;
+  transform:scale(var(--grow,1));transition:transform 1s cubic-bezier(.3,1.6,.6,1)}
+#dino .pic{width:100%;height:100%;transform-origin:50% 93.75%;animation:breathe 3.2s ease-in-out infinite}
+#shade{left:16%;right:10%;bottom:3%;height:9%;border-radius:50%;background:rgba(70,40,10,.22);position:absolute}
+#dino>*{position:absolute;inset:auto}
+#dino>.pic{inset:0}
+#dino #food{inset:auto;left:-4%;top:40%;width:32%;height:32%;animation:none}
+#food img{transition:clip-path .15s}
+#target{left:47%;top:58%;width:calc(130px/var(--grow,1));height:calc(130px/var(--grow,1));display:grid;place-items:center;border-radius:50%}
+#target i{position:absolute;inset:14%;border-radius:50%;background:radial-gradient(#fff 0 22%,rgba(255,236,120,.85) 40%,rgba(255,236,120,0) 72%);animation:twinkle .9s ease-in-out infinite}
+#target .pic{position:absolute;left:44%;bottom:44%;width:100%;height:100%}
+#plaster{left:50%;top:63%;width:17%;height:7%;border-radius:99px;background:#F6CFA0;border:3px solid #C98F5A;transform:rotate(-24deg)}
+#plaster::after{content:"";position:absolute;inset:0 33%;background:#FFE9CC}
+.ring{width:120px;height:120px;border-radius:50%;position:absolute;inset:0;margin:auto;pointer-events:none;
+  background:conic-gradient(#F97316 calc(var(--v,0)*360deg),rgba(255,255,255,.75) 0);
+  -webkit-mask:radial-gradient(closest-side,transparent 76%,#000 78%);mask:radial-gradient(closest-side,transparent 76%,#000 78%)}
+#eggring .ring{position:static}
+.spot{width:calc(var(--p)*180);height:calc(var(--p)*84);pointer-events:none}
+.spot img{object-fit:fill}
+#sponge{width:150px;height:150px;margin:-75px 0 0 -75px;pointer-events:none;z-index:4}
+#ball{left:calc(var(--p)*470);bottom:calc(var(--p)*86);width:calc(var(--p)*170);height:calc(var(--p)*170);min-width:130px;min-height:130px;z-index:3}
+#ball .pic{width:100%;height:100%}
+#ball.fly{animation:fly .8s ease-in-out}
+#ball.wait .pic{animation:hop .8s ease-in-out infinite}
+#hand{left:calc(var(--p)*760);bottom:calc(var(--p)*230);font-size:90px;line-height:1;pointer-events:none;animation:stroke 1.4s ease-in-out infinite;z-index:3}
+#wake{left:calc(var(--p)*790);bottom:calc(var(--p)*200);font-size:72px;line-height:1;pointer-events:none;animation:poke 1s ease-in-out infinite;z-index:3}
+#zzz{left:calc(var(--p)*640);bottom:calc(var(--p)*330);font-size:54px;pointer-events:none;animation:zzz 3s ease-in-out infinite;z-index:3}
+#bubble{left:calc(var(--p)*438);bottom:calc(var(--p)*370);width:calc(var(--p)*168);height:calc(var(--p)*152);background:#fff;border-radius:44%;border:4px solid var(--ink);
+  display:grid;place-items:center;font-size:calc(var(--p)*84);line-height:1;pointer-events:none;animation:pop .35s ease-out both;z-index:2}
+#bubble::after{content:"";position:absolute;right:-20px;bottom:-14px;width:22px;height:22px;border-radius:50%;background:#fff;border:4px solid var(--ink)}
+#bubble .pic{width:76%;height:76%}
+#blanket{right:auto;left:calc(100vw - 230px);bottom:calc(var(--p)*22);width:180px;height:180px;z-index:3}
+#blanket .pic{width:100%;height:100%;animation:hop 1s ease-in-out infinite;filter:drop-shadow(0 0 14px #FFE98A) drop-shadow(0 0 22px #FFE98A)}
+#cover{left:23%;right:-1%;bottom:4%;height:40%;pointer-events:none;animation:tuck .7s ease-out both}
+#cover svg{display:block;width:100%;height:100%}
+#night{inset:0;pointer-events:none;opacity:0;transition:opacity 2s;z-index:1;mix-blend-mode:multiply;background:linear-gradient(#27316E,#4A4C8E 60%,#5C5588)}
+#stars{inset:0 0 55% 0;pointer-events:none;opacity:0;transition:opacity 2s;color:#FFF3B0;font-size:26px}
+#stars i{position:absolute;font-style:normal;animation:twinkle 2.4s ease-in-out infinite}
+body[data-dusk] #night{opacity:.85}
+body[data-dusk] #stars{opacity:1}
+.fx{position:absolute;pointer-events:none;font-size:46px;line-height:1;animation:float 1.3s ease-out both;z-index:5}
+
+#info{position:absolute;left:40px;top:18px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;pointer-events:none}
+#info b{font-size:32px;padding:6px 24px 8px;border-radius:999px;background:var(--paper);box-shadow:0 5px 0 var(--edge)}
+#hearts{padding:7px 16px;border-radius:24px;background:rgba(255,251,240,.92);font-size:20px;display:flex;align-items:center;gap:3px}
+#hearts:empty{display:none}
+#hearts i{width:24px;height:22px;background:#E3D3BC;clip-path:path("M12 21 C-6 9 3 -3 12 5 C21 -3 30 9 12 21 Z")}
+#hearts i.on{background:#F2566B}
+#hearts i.new{animation:pop .5s ease-out both}
+#hearts span{margin-right:6px}
+#goPark{position:absolute;right:28px;top:18px;height:72px;padding:0 28px;font-size:26px}
+#say{position:fixed;left:50%;bottom:calc(var(--bar) + 12px);transform:translate(-50%,12px);max-width:86vw;opacity:0;transition:opacity .25s,transform .25s;pointer-events:none;
+  background:var(--paper);border:4px solid var(--ink);border-radius:30px;padding:10px 30px 12px;font-size:30px;white-space:nowrap;z-index:20}
+#say.on{opacity:1;transform:translate(-50%,0)}
+body.tray #say{bottom:calc(var(--bar) + 190px)}
+body[data-screen=park] #say,body[data-screen=name] #say{bottom:26px}
+
+#tools{position:absolute;left:0;right:0;bottom:0;height:var(--bar);display:flex;justify-content:center;align-items:center;gap:26px;padding:0 44px 8px;
+  background:linear-gradient(#CB935A,#B87F48)}
+.tool{width:216px;height:calc(var(--bar) - 24px);min-height:120px;border-radius:34px;background:var(--paper);box-shadow:0 8px 0 #8F5E30;font-size:24px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.tool .pic{width:88px;height:calc(var(--bar) - 78px);min-height:70px}
+.tool.want{animation:hop 1.1s ease-in-out infinite;background:#FFF0B8}
+.tool.open{background:#FFE08A}
+#tray{position:absolute;left:50%;bottom:calc(var(--bar) + 8px);transform:translateX(-50%);display:flex;gap:18px;padding:16px 20px;border-radius:40px;background:rgba(255,251,240,.96);box-shadow:0 8px 0 var(--edge);z-index:15}
+.pick{width:132px;height:132px;border-radius:32px;background:#fff;box-shadow:0 6px 0 var(--edge);display:grid;place-items:center;font-size:76px;line-height:1}
+.pick .pic{width:104px;height:104px}
+.pick.note{border-radius:50%;color:#fff;font-size:64px}
+.pick.note.done{opacity:.35}
+
+/* 공룡의 몸짓 */
+.pic.joy{animation:joy .9s ease-in-out!important}
+.pic.tilt{animation:tilt .9s ease-in-out!important}
+.pic.chomp{animation:chomp .4s ease-in-out!important}
+.pic.sway{animation:sway .8s ease-in-out!important}
+#egg .pic.wiggle{animation:tilt .8s ease-in-out}
+#egg.cold .pic{animation:shiver .5s linear infinite}
+#egg.glow{clip-path:none}
+#egg.glow::before{content:"";position:absolute;inset:4% -4% -12%;border-radius:50%;background:radial-gradient(rgba(255,240,130,.95) 25%,rgba(255,214,70,.55) 48%,rgba(255,214,70,0) 70%);animation:glow 1.5s ease-in-out infinite}
+#egg.glow .pic{position:relative;filter:drop-shadow(0 0 10px #FFF3A6);animation:eggdance 1.5s ease-in-out infinite}
+#eggtap{left:calc(var(--p)*225);bottom:calc(var(--p)*130);width:calc(var(--p)*200);height:calc(var(--p)*250);min-width:140px;border-radius:50%;z-index:2}
+
+/* 태어나는 장면 */
+#hatch{background:radial-gradient(circle at 50% 56%,#5C4A8A,#231C48 70%)}
+#rays{position:absolute;left:50%;top:56%;width:220vmax;height:220vmax;margin:-110vmax 0 0 -110vmax;opacity:0;transition:opacity 1s;
+  background:repeating-conic-gradient(rgba(255,226,130,.34) 0 9deg,rgba(255,226,130,0) 9deg 18deg);-webkit-mask:radial-gradient(#000,transparent 45%);mask:radial-gradient(#000,transparent 45%);animation:spin 40s linear infinite}
+#hatch.open #rays{opacity:1}
+#stage{position:absolute;left:50%;top:50%;width:min(88vh,64vw);aspect-ratio:1;transform:translate(-50%,-45%)}
+#stage>*{position:absolute;inset:0}
+#shell{transform-origin:50% 93%}
+#shell .pic,#stage .pic{width:100%;height:100%}
+#shell.hit{animation:hit .32s ease-out}
+#shell.idle{animation:eggdance 1.8s ease-in-out infinite}
+#stage .pic.fail::after{font-size:44vh}
+#cracks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#cracks path{fill:none;stroke:#5A3A22;stroke-width:4.5;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .3s}
+#cracks path.on{stroke-dashoffset:0}
+#lower{clip-path:inset(58% 0 0 0)}
+#upper{clip-path:inset(0 0 41.8% 0)}
+#upper .pic{animation:rise 1.1s cubic-bezier(.2,.9,.4,1) both}
+#baby{transform-origin:50% 93%}
+#baby.rock{animation:rock 1.1s ease-in-out infinite}
+#hatch .parent{position:absolute;right:1vw;bottom:3vh;width:min(27vw,46vh);aspect-ratio:1}
+#hatch .parent.pic{animation:breathe 2.6s ease-in-out infinite}
+#hatch .parent.joy{animation:joy .9s ease-in-out 3!important}
+#flash{position:absolute;inset:0;background:#FFFBE6;opacity:0;pointer-events:none}
+#flash.on{animation:flash 1.1s ease-out both}
+#hint{position:absolute;left:0;right:0;top:7vh;text-align:center;color:#FFF3C4;font-size:40px;pointer-events:none}
+#title{position:absolute;left:0;right:0;top:2vh;text-align:center;pointer-events:none;font-size:clamp(48px,9.4vh,72px);color:#FFE36E;
+  text-shadow:0 5px 0 #7A3E12,0 -3px 0 #7A3E12,3px 0 0 #7A3E12,-3px 0 0 #7A3E12;animation:pop .6s cubic-bezier(.3,1.7,.6,1) both}
+.bit{position:absolute;top:-4vh;width:16px;height:24px;border-radius:4px;animation:fall linear both;pointer-events:none}
+
+/* 공룡 동산 */
+#park header{height:104px;display:flex;align-items:center;justify-content:space-between;padding:12px 28px 0 40px}
+#park header button{height:76px;padding:0 28px;font-size:26px}
+#park header em{font-style:normal;font-size:32px;padding:10px 26px;min-width:150px;text-align:center}
+#park h1{font-size:44px}
+#cells{display:grid;grid-template-columns:repeat(5,1fr);grid-auto-rows:calc((100vh - 104px - 62px)/2);gap:18px;padding:12px 40px}
+#cells button{position:relative;background:rgba(255,251,240,.9);border-radius:30px;box-shadow:0 7px 0 var(--edge);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:21px;min-width:0}
+#cells .pic{width:100%;height:calc(100% - 74px)}
+#cells b{font-size:26px;font-weight:400}
+#cells .shadow img{filter:brightness(0);opacity:.2}
+#cells .shadow b{font-size:40px;opacity:.5}
+.badge{position:absolute;right:12px;top:10px;font-size:30px;line-height:1}
+.count{font-style:normal;position:absolute;left:12px;top:10px;font-size:20px;background:#FFE08A;border-radius:99px;padding:3px 12px}
+#card{position:absolute;inset:0;background:rgba(40,30,20,.55);display:grid;place-items:center}
+#card>div{position:relative;width:min(1080px,92vw);height:min(600px,92vh);background:var(--paper);border-radius:44px;padding:26px 34px}
+#card .big{position:absolute;left:30px;top:24px;width:min(430px,60vh);height:min(430px,60vh)}
+#card .text{position:absolute;left:min(490px,calc(60vh + 60px));right:34px;top:34px;font-size:26px;line-height:1.5}
+#card .text b{display:block;font-size:46px;font-weight:400;line-height:1.2}
+#card .text p{margin:10px 0 22px}
+#card .do{display:flex;gap:18px;flex-wrap:wrap}
+#card .do button{height:120px;padding:0 26px;border-radius:32px;font-size:26px;background:#FFE08A;box-shadow:0 7px 0 #C98A00}
+#card .do span{height:120px;display:flex;align-items:center;font-size:26px;opacity:.75}
+#card .close{position:absolute;right:-14px;top:-14px;width:84px;height:84px;font-size:36px;border-radius:50%;z-index:2}
+#card .row{position:absolute;left:30px;right:30px;bottom:18px;height:112px;display:flex;gap:14px;overflow-x:auto;touch-action:pan-x}
+#card .row button{flex:none;width:120px;height:106px;border-radius:26px;background:#F5E8CF;touch-action:pan-x}
+#card .row button.on{background:#FFE08A;box-shadow:inset 0 0 0 5px #F59E0B}
+#card .row .pic{width:100%;height:100%}
+
+#turn{position:fixed;inset:0;z-index:50;background:#FEF3C7;display:none;place-content:center;text-align:center;font-size:34px}
+#turn span{font-size:110px}
+@media (orientation:portrait){#turn{display:grid}}
+
+@keyframes breathe{50%{transform:scale(1.012,.985)}}
+@keyframes pop{0%{transform:scale(0)}70%{transform:scale(1.15)}}
+@keyframes hop{50%{transform:translateY(-9px)}}
+@keyframes joy{0%,100%{transform:none}25%{transform:translateY(-9%) scale(1.03,.98)}50%{transform:scale(1.04,.94)}75%{transform:translateY(-6%)}}
+@keyframes tilt{25%{transform:rotate(-7deg)}65%{transform:rotate(6deg)}}
+@keyframes chomp{50%{transform:rotate(-5deg) translateX(-2%)}}
+@keyframes sway{25%{transform:rotate(-5deg)}75%{transform:rotate(5deg)}}
+@keyframes shiver{25%{transform:translateX(-1.6%)}75%{transform:translateX(1.6%)}}
+@keyframes eggdance{0%,60%,100%{transform:none}68%{transform:rotate(-7deg)}76%{transform:rotate(7deg)}84%{transform:rotate(-5deg)}92%{transform:rotate(4deg)}}
+@keyframes glow{50%{transform:scale(1.14);opacity:.7}}
+@keyframes hit{30%{transform:rotate(-8deg) scale(1.03)}65%{transform:rotate(6deg)}}
+@keyframes twinkle{50%{transform:scale(.72);opacity:.55}}
+@keyframes poke{50%{transform:translateY(16px) scale(.92)}}
+@keyframes stroke{50%{transform:translateX(90px) rotate(12deg)}}
+@keyframes zzz{0%{transform:none;opacity:0}30%{opacity:1}100%{transform:translate(-26px,-46px);opacity:0}}
+@keyframes float{0%{opacity:0;transform:scale(.4)}25%{opacity:1;transform:scale(1.15)}100%{opacity:0;transform:translateY(-110px)}}
+@keyframes fly{45%{transform:translate(190%,-120%) rotate(260deg)}55%{transform:translate(180%,-130%) rotate(250deg)}}
+@keyframes tuck{from{transform:translateY(40%);opacity:0}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes flash{0%{opacity:0}25%{opacity:1}100%{opacity:0}}
+@keyframes rise{from{transform:translateY(46%)}}
+@keyframes rock{25%{transform:rotate(-4deg)}75%{transform:rotate(4deg)}}
+@keyframes fall{to{transform:translateY(112vh) rotate(900deg)}}
+@keyframes leave{from{transform:none}to{transform:translate(70vw,-4vh)}}
+@media (prefers-reduced-motion:reduce){
+  #shell,#baby,#egg .pic,#rays,.tool.want,#ball.wait .pic{animation:none!important}
+  #flash.on{animation:none;opacity:0}
+}
+</style>
+</head>
+<body>
+<section class="screen field" id="first"></section>
+<section class="screen" id="nest">
+  <div id="scene">
+    <div id="world">
+      <div id="stars"></div>
+      <div id="egg"><div class="pic"></div></div>
+      <div id="rim"></div>
+      <div id="night"></div>
+      <div id="eggring"></div>
+      <button id="eggtap" aria-label="알"></button>
+      <button id="dino" aria-label="공룡"><i id="shade"></i><span class="pic" id="body"></span>
+        <i id="cover" hidden><svg viewBox="0 0 400 200" preserveAspectRatio="none"><path d="M10 192C-4 120 40 30 150 14C270 -4 380 40 392 130C396 160 394 184 388 194Q200 206 10 192Z" fill="#5B8FC7" stroke="#2F4A73" stroke-width="6"/><path d="M14 176Q200 196 390 176" fill="none" stroke="#FFF3D0" stroke-width="12"/><g fill="#FFE7A0"><path transform="translate(80 110)" d="M0-15L4-5 15-4 7 4 9 15 0 9-9 15-7 4-15-4-4-5Z"/><path transform="translate(150 60)" d="M0-15L4-5 15-4 7 4 9 15 0 9-9 15-7 4-15-4-4-5Z"/><path transform="translate(170 140)" d="M0-15L4-5 15-4 7 4 9 15 0 9-9 15-7 4-15-4-4-5Z"/><path transform="translate(240 90)" d="M0-15L4-5 15-4 7 4 9 15 0 9-9 15-7 4-15-4-4-5Z"/><path transform="translate(310 60)" d="M0-15L4-5 15-4 7 4 9 15 0 9-9 15-7 4-15-4-4-5Z"/><path transform="translate(330 140)" d="M0-15L4-5 15-4 7 4 9 15 0 9-9 15-7 4-15-4-4-5Z"/><path transform="translate(265 160)" d="M0-15L4-5 15-4 7 4 9 15 0 9-9 15-7 4-15-4-4-5Z"/><path transform="translate(100 165)" d="M0-15L4-5 15-4 7 4 9 15 0 9-9 15-7 4-15-4-4-5Z"/></g></svg></i></button>
+      <div id="bubble"></div>
+      <div id="zzz">💤</div>
+      <div id="wake">👆</div>
+      <button id="blanket" aria-label="이불 덮어 주기"><span class="pic"></span></button>
+    </div>
+    <div id="info"><b></b><div id="hearts"></div></div>
+    <button id="goPark" class="pill">🌿 공룡 동산</button>
+  </div>
+  <div id="tray" hidden></div>
+  <div id="tools"></div>
+</section>
+<section class="screen" id="hatch"></section>
+<section class="screen field" id="name"></section>
+<section class="screen field" id="park"></section>
+<template id="egg-stage">
+  <div id="rays"></div>
+  <div id="stage" role="button" tabindex="0" aria-label="알 두드리기">
+    <div id="shell" class="idle"><div class="pic"></div>
+      <svg id="cracks" viewBox="0 0 512 512">
+        <path pathLength="1" d="M258 246L240 270 264 288 246 312 262 332"/>
+        <path pathLength="1" d="M246 290L216 274 198 302 168 284"/><path pathLength="1" d="M264 288L294 272 314 302 344 284"/>
+        <path pathLength="1" d="M168 284L150 306 134 292"/><path pathLength="1" d="M344 284L362 308 379 294"/><path pathLength="1" d="M294 272L306 240 326 222"/><path pathLength="1" d="M216 274L206 244 184 230"/>
+      </svg></div>
+    <div id="upper" hidden><div class="pic"></div></div>
+    <div id="lower" hidden><div class="pic"></div></div>
+    <div id="baby" hidden><div class="pic"></div></div>
+  </div>
+  <div id="hint">알을 톡톡 두드려요!</div>
+  <div id="flash"></div>
+</template>
+<div id="say" role="status"></div>
+<div id="turn"><span>🔄</span>가로로 돌려 주세요</div>
+<script src="../../shared/coins.js"></script>
+<script src="dinos.js"></script>
+<script src="rules.js"></script>
+<script src="game.js"></script>
+<script src="care.js"></script>
+<script src="hatch.js"></script>
+<script src="park.js"></script>
+</body>
+</html>

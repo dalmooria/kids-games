@@ -95,7 +95,7 @@
   // 바라던 것을 들어주었다. 하트는 새끼 자신 → 알을 낳기 전 어른 → 둥지의 알 순서로 간다
   function satisfy(g) {
     var s = g.store, d = home(s), e = s.egg, ev = [];
-    if (!s.want) return ev;
+    if (!s.want || g.asleep) return ev;
     if (s.want.type === 'warm' && e) e.warm++;
     s.want = null; g.rest = T.restMs;
     if (!d.grown) {
@@ -208,7 +208,7 @@
 
     var w = raw.want || {}, foods = D.FOODS[kindOf(home(out).kind).diet];
     if (w.type === 'feed' && foods.indexOf(w.item) >= 0 || w.type === 'play' && D.PLAYS.indexOf(w.item) >= 0) out.want = { type: w.type, item: w.item };
-    else if (w.type === 'clean' || w.type === 'sick' || w.type === 'warm' && out.egg) out.want = { type: w.type };
+    else if (w.type === 'clean' || w.type === 'sick' || w.type === 'warm' && out.egg && out.egg.warm < T.warmTimes) out.want = { type: w.type };
     var bag = Array.isArray(raw.bag) ? raw.bag : [];
     if (bag.length <= T.bag.length && bag.every(function (x, i) { return T.bag.indexOf(x) >= 0 && x !== bag[i - 1]; })) out.bag = bag.slice();
     if (T.bag.indexOf(raw.last) >= 0 || raw.last === 'warm') out.last = raw.last;

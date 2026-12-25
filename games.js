@@ -34,6 +34,15 @@ window.GAMES = [
     color: '#F9A8D4',
   },
   {
+    id: 'dino-keeper',
+    kind: 'play',
+    title: '공룡 키우기',
+    desc: '공룡을 돌보고 알을 깨워요',
+    image: 'games/dino-keeper/art/trex-0/hatch.webp',
+    icon: '🦕',
+    color: '#5EEAD4',
+  },
+  {
     id: 'learn-math',
     kind: 'earn',
     title: '수학 놀이터',

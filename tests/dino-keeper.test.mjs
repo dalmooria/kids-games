@@ -37,15 +37,18 @@ test('육식은 고기와 물고기, 초식은 나뭇잎과 열매만 바란다'
   }
 });
 test('깨어나고 2초 뒤, 들어준 뒤에는 10초 뒤에 바란다. 들어주기 전에는 그대로 기다린다', () => {
-  const g = open(); same(run(g, 1900), []); same(run(g, 100), ['want']);
+  const g = open(); same(run(g, T.wakeRestMs - 100), []); same(run(g, 100), ['want']);
   const w = JSON.stringify(g.store.want); same(run(g, 600000), []); same(g.store.want, JSON.parse(w)); assert.equal(K.home(g.store).hearts, 0);
-  K.satisfy(g); same(run(g, 9900), []); same(run(g, 100), ['want']);
+  K.satisfy(g); same(run(g, T.restMs - 100), []); same(run(g, 100), ['want']);
 });
 test('오래 멈췄다 돌아온 프레임은 0.1초만 흐른다', () => {
   const g = open(); same(K.tick(g, 3600000, FREE, D1, g.random), []); assert.equal(g.rest, T.wakeRestMs - 100);
 });
 test('바라는 것이 없을 때 들어주면 하트가 차지 않는다', () => {
   const g = open(); same(K.satisfy(g), []); assert.equal(K.home(g.store).hearts, 0);
+});
+test('자는 동안에는 들어줄 수 없고 바라던 것이 그대로 남는다', () => {
+  const g = open(); want(g); const n = reload(g); same(K.satisfy(n), []); same(n.store, g.store); K.wake(n, FREE); same(K.satisfy(n), ['heart']);
 });
 
 test('첫 공룡은 하트 8개에 알을 낳고, 다시 낳지 않는다', () => {
@@ -128,7 +131,7 @@ test('장면이 나오는 동안에는 해가 지지 않는다', () => { const g
 
 test('여섯 번 두드리면 두 번마다 금이 가고 5초 뒤 태어난다', () => {
   const h = K.newHatch(), ev = []; for (let i = 0; i < 6; i++) ev.push(...K.tapHatch(h)); same(ev, ['tap', 'crack', 'tap', 'crack', 'tap', 'open']);
-  same(K.tapHatch(h), []); const at = []; for (let t = 100; t <= 9000; t += 100) if (K.tickHatch(h, 100, FREE).includes('born')) at.push(t); same(at, [5000]);
+  same(K.tapHatch(h), []); const at = []; for (let t = 100; t <= 9000; t += 100) if (K.tickHatch(h, 100, FREE).includes('born')) at.push(t); same(at, [T.openMs]);
 });
 test('손을 놓고 있어도 30초가 남으면 저절로 태어나고 20초 넘게 남는다', () => {
   const h = K.newHatch(); let left = 31, born = 0; K.tapHatch(h);
@@ -168,6 +171,8 @@ test('한 항목이 깨지면 그 항목만 바뀐다', () => {
   same(bad((x) => { x.want = { type: 'feed', item: 'cake' }; }), but((x) => { x.want = null; }));
   same(bad((x) => { x.bag = ['feed', 'feed']; }), but((x) => { x.bag = []; }));
   same(bad((x) => { x.egg.warm = 99; }), but((x) => { x.egg.warm = 0; })); same(bad((x) => { x.egg.laidDay = 'x'; }), but((x) => { x.egg.laidDay = D2; }));
+  for (const fn of [(x) => { x.egg = null; }, (x) => { x.egg.warm = 3; }]) assert.equal(bad((x) => { x.want = { type: 'warm' }; fn(x); }).want, null, '품을 알이 없으면 바라지 않는다');
+  assert.equal(bad((x) => { x.dinos[1].kind = 'dragon'; x.want = { type: 'feed', item: 'leaf' }; }).want, null, '육식 공룡은 나뭇잎을 바라지 않는다');
   const one = bad((x) => { x.dinos[1].kind = 'dragon'; }); same(one.dinos, [s.dinos[0]]); assert.equal(one.home, 1);
   const dup = bad((x) => { x.dinos[1].id = 1; }); assert.equal(dup.dinos.length, 1);
 });
