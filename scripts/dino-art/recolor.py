@@ -62,6 +62,13 @@ def shares(rgb, body, cream):
     return out
 
 
+def cheeks(h, s, v):
+    """볼의 분홍이 모인 곳과 그 둘레 20점. 입안은 더 진해서 빠진다"""
+    pink = ImageChops.multiply(h.point(lambda c: 255 if 14 < c * 360 / 255 < 30 else 0),
+                               ImageChops.multiply(s.point(lambda c: 255 if 85 < c < 130 else 0), v.point(lambda c: 255 if c > 205 else 0)))
+    return pink.filter(ImageFilter.MinFilter(5)).filter(ImageFilter.MaxFilter(45)).filter(ImageFilter.GaussianBlur(3))
+
+
 def shell_mask(im, art):
     """hatch 그림에서 알껍데기인 곳. 모든 종류가 같은 알을 쓰므로, 다른 종류 대부분과 색이 같은 곳이다"""
     others = [o for o in (Image.open(f).convert('RGBA') for f in sorted(art.glob('*-0/hatch.webp'))) if ImageChops.difference(im, o).getbbox()]
@@ -88,6 +95,9 @@ def recolor(job):
 
     portion = ImageMath.lambda_eval(lambda a: a['convert'](a['float'](a['x']) * 255 / (a['x'] + a['y'] + a['z'] + 1), 'L'), x=x, y=y, z=z)      # 몸 색의 몫
     x = ImageChops.multiply(x, portion.point(lambda k: max(0, min(255, (k - 50) * 4))))      # 배의 그늘은 그대로 둔다
+    if 60 < h0 * 360 < 170:      # 초록 몸: 볼과 섞인 색이 배의 그늘과 같아서, 볼에서 먼 황갈색은 배로 보고 그대로 둔다
+        tan = h.point([round(255 * max(0, min(1, (58 - i * 360 / 255) / 8))) for i in range(256)])
+        x = ImageChops.multiply(x, ImageChops.invert(ImageChops.multiply(tan, ImageChops.invert(cheeks(h, s, v)))))
     part = [ImageChops.subtract(ImageChops.add(c, x.point(lambda k: min(255, round(k / 200 * max(0, want - old))))),
                                 x.point(lambda k: min(255, round(k / 200 * max(0, old - want))))) for c, old, want in zip(rgb.split(), body, new)]
     turn = to - h0 * 360

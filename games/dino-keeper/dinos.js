@@ -29,10 +29,11 @@
 
   // colors: 기본 색 말고 그림이 준비된 색의 수
   var DINOS = [
-    { id: 'trex', name: '티라노사우루스', diet: 'meat', starter: true, colors: 0, fact: '팔은 짧지만 무는 힘이 아주 세요.' },
-    { id: 'trike', name: '트리케라톱스', diet: 'plant', starter: true, colors: 0, fact: '얼굴에 뿔이 세 개 있어요.' },
-    { id: 'stego', name: '스테고사우루스', diet: 'plant', starter: false, colors: 0, fact: '등에 커다란 판이 줄지어 있어요.' },
-    { id: 'ankylo', name: '안킬로사우루스', diet: 'plant', starter: false, colors: 0, fact: '꼬리 끝에 단단한 방망이가 있어요.' }
+    { id: 'trex', name: '티라노사우루스', diet: 'meat', starter: true, colors: 2, fact: '팔은 짧지만 무는 힘이 아주 세요.' },
+    { id: 'trike', name: '트리케라톱스', diet: 'plant', starter: true, colors: 2, fact: '얼굴에 뿔이 세 개 있어요.' },
+    { id: 'brachio', name: '브라키오사우루스', diet: 'plant', starter: true, colors: 2, fact: '목이 길어서 높은 나뭇잎도 먹어요.' },
+    { id: 'stego', name: '스테고사우루스', diet: 'plant', starter: false, colors: 2, fact: '등에 커다란 판이 줄지어 있어요.' },
+    { id: 'ankylo', name: '안킬로사우루스', diet: 'plant', starter: false, colors: 2, fact: '꼬리 끝에 단단한 방망이가 있어요.' }
   ];
 
   function art(kind, color, pose) { return 'art/' + kind + '-' + color + '/' + pose + '.webp'; }
