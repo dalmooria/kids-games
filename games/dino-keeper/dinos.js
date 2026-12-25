@@ -31,6 +31,7 @@
   var DINOS = [
     { id: 'trex', name: '티라노사우루스', diet: 'meat', starter: true, colors: 0, fact: '팔은 짧지만 무는 힘이 아주 세요.' },
     { id: 'trike', name: '트리케라톱스', diet: 'plant', starter: true, colors: 0, fact: '얼굴에 뿔이 세 개 있어요.' },
+    { id: 'stego', name: '스테고사우루스', diet: 'plant', starter: false, colors: 0, fact: '등에 커다란 판이 줄지어 있어요.' },
     { id: 'ankylo', name: '안킬로사우루스', diet: 'plant', starter: false, colors: 0, fact: '꼬리 끝에 단단한 방망이가 있어요.' }
   ];
 
