@@ -64,6 +64,40 @@
     };
   }
 
+  // ---------- 3단계: 그림을 외웠다가 바뀐 것 하나 찾기 ----------
+  function memory(api) {
+    var mem = R.newMemory(R.makeMemory(Math.random)), svg, act;
+    var side = button('', '', function () { act(); }), ui = layout(api, side), frame = el('div', 'frame');
+    ui.pics.classList.add('one'); ui.pics.append(frame);
+
+    function show(q, objs) { if (svg) svg.remove(); svg = picture(q.scene, objs); frame.prepend(svg); }
+    function ready(label, fn) { side.textContent = label; act = fn; side.disabled = false; }
+    // 가린 채로 그림을 바꾼다. 바로 바꾸면 바뀐 곳이 번쩍여 기억하지 않아도 보인다
+    function cover(then) {
+      var curtain = el('div', 'curtain', '🙈'); side.disabled = true; frame.append(curtain);
+      api.later(1000, function () { then(); curtain.classList.add('open'); api.later(250, function () { curtain.remove(); }); });
+    }
+    function look() {
+      var q = mem.qs[mem.at];
+      show(q, q.before); ui.ask('잘 보고 기억해요'); ready('다 봤어요', function () { cover(choose); });
+    }
+    function choose() {
+      var q = mem.qs[mem.at], n = mem.at, done = false;
+      show(q, q.after); ui.say(''); ui.ask('무엇이 바뀌었을까요?');
+      ready('👀 다시 보기', function () { done = true; R.memPeek(mem); cover(look); });
+      onTap(svg, q.scene, function (slot) {
+        var r = done ? 'none' : R.memTap(mem, slot);
+        if (r === 'none') return;
+        done = true; side.disabled = true;
+        if (r === 'right') api.beep([660, 880]); else { shake(svg, slot); api.beep([260]); }
+        if (r === 'again') { ui.say('처음 그림을 다시 볼까요?'); api.later(900, function () { cover(look); }); return; }
+        ring(svg, q.scene, q.slot, 'found'); ui.dot(n, mem.items[n].ok); ui.say(r === 'right' ? '맞아요!' : '여기가 바뀌었어요');
+        api.later(r === 'right' ? 1200 : 2000, function () { if (mem.at === N) api.finish(mem.items); else { ui.say(''); look(); } });
+      });
+    }
+    look();
+  }
+
   L.start({
     title: '틀린그림찾기', icon: '🔍', lang: 'ko-KR',
     text: {
@@ -74,7 +108,7 @@
     modes: [
       { id: 'pic', name: '그림 찾기', icon: '🎈🐄', run: find('pic') },
       { id: 'learn', name: '숫자와 글자', icon: '3 가', run: find('learn') },
-      { id: 'memory', name: '기억해서 찾기', icon: '🙈', run: function (api) { api.menu(); } },
+      { id: 'memory', name: '기억해서 찾기', icon: '🙈', run: memory },
     ],
   });
 })();

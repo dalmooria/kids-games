@@ -24,9 +24,14 @@
 .foot .dots{flex:none}
 .foot button{justify-self:end;height:64px;padding:0 24px;font-size:clamp(18px,3.4vmin,25px)}
 .foot button:disabled{opacity:.45}
+.frame{position:relative;flex:none}
+.curtain{position:absolute;inset:0;border-radius:24px;display:grid;place-items:center;font-size:90px;transform-origin:top;animation:drop .2s;
+  background:repeating-linear-gradient(90deg,#A78BFA 0 40px,#8B5CF6 40px 80px)}
+.curtain.open{transform:scaleY(0);transition:transform .2s;pointer-events:none}
+@keyframes drop{from{transform:scaleY(0)}}
 .thing.no{animation:shake .3s}
 @keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
-@media (prefers-reduced-motion:reduce){.thing.no{animation:none}}
+@media (prefers-reduced-motion:reduce){.thing.no,.curtain{animation:none}.curtain.open{transition:none}}
 </style>
 </head>
 <body>
