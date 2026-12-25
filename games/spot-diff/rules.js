@@ -102,6 +102,23 @@
     for (var i = 0; i < s.length; i++) if (Math.abs(x - s[i].x) <= half && Math.abs(y - s[i].y) <= half) return i;
     return -1;
   }
+  // 손가락마다 따로 보되, 손 전체로 짚은 것과 얹어 둔 손은 누른 것으로 세지 않는다.
+  // 세면 다 맞힌 아이도 잘못 누른 물건이 늘어 별을 잃는다. 혼자 닿은 손가락은 오래 눌러도 된다. 시간은 밀리초.
+  var TOGETHER = 100, REST = 700;
+  function newTouches() { return {}; }
+  function touchDown(touches, id, slot, now) {
+    var me = { slot: slot, at: now, shared: false, together: false };
+    Object.keys(touches).forEach(function (k) {
+      var o = touches[k]; me.shared = o.shared = true;
+      if (now - o.at <= TOGETHER) me.together = o.together = true;
+    });
+    touches[id] = me;
+  }
+  // 누른 자리를 돌려준다. 누른 것으로 보지 않으면 -1
+  function touchUp(touches, id, now) {
+    var me = touches[id]; delete touches[id];
+    return !me || me.together || (me.shared && now - me.at > REST) ? -1 : me.slot;
+  }
   function newPlay(round) { return { round: round, found: [], hinted: [], wrong: [], hint: -1 }; }
   function diffAt(p, slot) { return p.round.diffs.filter(function (d) { return d.slot === slot; })[0]; }
   function isDone(p) { return p.found.length === p.round.diffs.length; }
@@ -171,6 +188,7 @@
 
   root.SpotRules = {
     label: label, makeRound: makeRound, slotAt: slotAt, newPlay: newPlay, tap: tap, useHint: useHint, isDone: isDone, items: items,
+    newTouches: newTouches, touchDown: touchDown, touchUp: touchUp,
     makeMemory: makeMemory, newMemory: newMemory, memTap: memTap, memPeek: memPeek,
   };
 })(typeof self !== 'undefined' ? self : this);

@@ -22,16 +22,15 @@
   }
   function picture(sceneId, objs) { var d = el('div'); d.innerHTML = G.svg(sceneId, objs); return d.firstChild; }
 
-  // 손을 뗄 때, 처음 누른 자리로 알린다. 손바닥이 닿아 있어도 되도록 손가락마다 따로 본다
-  function onTap(svg, sceneId, fn) {
-    var down = {};
+  // 손을 뗄 때, 처음 누른 자리로 알린다. touches 는 함께 보이는 그림끼리 같이 쓴다
+  function onTap(svg, sceneId, touches, fn) {
     svg.addEventListener('pointerdown', function (e) {
       var at = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse());
-      down[e.pointerId] = R.slotAt(sceneId, at.x, at.y);
+      R.touchDown(touches, e.pointerId, R.slotAt(sceneId, at.x, at.y), e.timeStamp);
       try { svg.setPointerCapture(e.pointerId); } catch (x) { /* 이미 뗀 손가락 */ }
     });
-    svg.addEventListener('pointerup', function (e) { var s = down[e.pointerId]; delete down[e.pointerId]; if (s >= 0) fn(s); });
-    svg.addEventListener('pointercancel', function (e) { delete down[e.pointerId]; });
+    svg.addEventListener('pointerup', function (e) { var s = R.touchUp(touches, e.pointerId, e.timeStamp); if (s >= 0) fn(s); });
+    svg.addEventListener('pointercancel', function (e) { R.touchUp(touches, e.pointerId, e.timeStamp); });
     svg.addEventListener('contextmenu', function (e) { e.preventDefault(); });
   }
   function ring(svg, sceneId, slot, kind) {
@@ -46,11 +45,11 @@
     return function (api) {
       var round = R.makeRound(stage, Math.random, lastScene), play = R.newPlay(round), id = round.scene; lastScene = id;
       var hint = button('💡 힌트', '', function () { var s = R.useHint(play, Math.random); if (s < 0) return; hint.disabled = true; both(s, 'hint'); });
-      var ui = layout(api, hint), svgs = [picture(id, round.a), picture(id, round.b)];
+      var touches = R.newTouches(), ui = layout(api, hint), svgs = [picture(id, round.a), picture(id, round.b)];
       function both(slot, kind) { svgs.forEach(function (s) { ring(s, id, slot, kind); }); }
       svgs.forEach(function (svg) {
         ui.pics.append(svg);
-        onTap(svg, id, function (slot) {
+        onTap(svg, id, touches, function (slot) {
           if (R.isDone(play)) return;
           var r = R.tap(play, slot);
           if (r === 'wrong') { shake(svg, slot); api.beep([260]); }
@@ -67,14 +66,16 @@
   // ---------- 3단계: 그림을 외웠다가 바뀐 것 하나 찾기 ----------
   function memory(api) {
     var mem = R.newMemory(R.makeMemory(Math.random)), svg, act;
-    var side = button('', '', function () { act(); }), ui = layout(api, side), frame = el('div', 'frame');
+    var side = button('', '', function () { if (act) act(); }), ui = layout(api, side), frame = el('div', 'frame');
     ui.pics.classList.add('one'); ui.pics.append(frame);
 
     function show(q, objs) { if (svg) svg.remove(); svg = picture(q.scene, objs); frame.prepend(svg); }
-    function ready(label, fn) { side.textContent = label; act = fn; side.disabled = false; }
+    function rest() { act = null; side.disabled = true; }
+    // 두 버튼이 같은 자리에 있어 1초 뒤에 켠다. 바로 켜면 한 번 더 누른 손에 다음 버튼까지 눌린다
+    function ready(label, fn) { rest(); side.textContent = label; act = fn; api.later(1000, function () { if (act === fn) side.disabled = false; }); }
     // 가린 채로 그림을 바꾼다. 바로 바꾸면 바뀐 곳이 번쩍여 기억하지 않아도 보인다
     function cover(then) {
-      var curtain = el('div', 'curtain', '🙈'); side.disabled = true; frame.append(curtain);
+      var curtain = el('div', 'curtain', '🙈'); rest(); frame.append(curtain);
       api.later(1000, function () { then(); curtain.classList.add('open'); api.later(250, function () { curtain.remove(); }); });
     }
     function look() {
@@ -85,10 +86,10 @@
       var q = mem.qs[mem.at], n = mem.at, done = false;
       show(q, q.after); ui.say(''); ui.ask('무엇이 바뀌었을까요?');
       ready('👀 다시 보기', function () { done = true; R.memPeek(mem); cover(look); });
-      onTap(svg, q.scene, function (slot) {
+      onTap(svg, q.scene, R.newTouches(), function (slot) {
         var r = done ? 'none' : R.memTap(mem, slot);
         if (r === 'none') return;
-        done = true; side.disabled = true;
+        done = true; rest();
         if (r === 'right') api.beep([660, 880]); else { shake(svg, slot); api.beep([260]); }
         if (r === 'again') { ui.say('처음 그림을 다시 볼까요?'); api.later(900, function () { cover(look); }); return; }
         ring(svg, q.scene, q.slot, 'found'); ui.dot(n, mem.items[n].ok); ui.say(r === 'right' ? '맞아요!' : '여기가 바뀌었어요');

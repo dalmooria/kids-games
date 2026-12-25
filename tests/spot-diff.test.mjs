@@ -183,3 +183,14 @@ test('그려진 그림도 다른 점인 자리에서만 다르다', () => {
     R.makeMemory(rnd).forEach((q) => assert.equal(J(differ(q.before, q.after)), J([q.slot])));
   }
 });
+
+// ---------- 손가락 ----------
+test('손이 한꺼번에 닿거나 얹어 둔 손은 누른 것으로 세지 않는다', () => {
+  const run = (...steps) => { const t = R.newTouches(), out = []; steps.forEach(([kind, id, at, slot]) => { if (kind === 'down') R.touchDown(t, id, slot, at); else out.push(R.touchUp(t, id, at)); }); return J(out); };
+  assert.equal(run(['down', 1, 0, 3], ['up', 1, 2000]), '[3]'); // 혼자 누른 손가락은 오래 눌러도 된다
+  assert.equal(run(['down', 1, 0, 3], ['up', 1, 80], ['down', 2, 90, 4], ['up', 2, 150]), '[3,4]'); // 빠르게 이어 누름
+  assert.equal(run(['down', 1, 0, 3], ['down', 2, 150, 4], ['up', 1, 200], ['up', 2, 300]), '[3,4]'); // 두 손으로 번갈아
+  assert.equal(run(['down', 1, 0, 3], ['down', 2, 20, 4], ['down', 3, 110, 5], ['up', 1, 150], ['up', 2, 160], ['up', 3, 170]), '[-1,-1,-1]'); // 손 전체
+  assert.equal(run(['down', 1, 0, 3], ['down', 2, 900, 4], ['up', 2, 1000], ['down', 3, 1500, 5], ['up', 3, 1600], ['up', 1, 1900]), '[4,5,-1]'); // 손바닥을 얹고 누름
+  assert.equal(run(['down', 1, 0, -1], ['down', 2, 20, 4], ['up', 2, 90], ['up', 1, 95], ['up', 9, 99]), '[-1,-1,-1]'); // 자리 밖에 함께 닿음, 모르는 손가락
+});
