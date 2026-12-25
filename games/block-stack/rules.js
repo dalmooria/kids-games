@@ -3,6 +3,10 @@
   'use strict';
   var W = 10, H = 22;                                   // 위의 두 줄(0, 1)은 화면에 보이지 않는다
   var KINDS = ['I', 'O', 'T', 'S', 'Z', 'J', 'L'];
+  var TICK = 10;                                        // 규칙은 10ms 단위로만 진행한다. 시간은 모두 ms
+  var MAX_FRAME = 50, LONG_STOP = 250;
+  var SIDE_WAIT = 250, SIDE_REPEAT = 80, DOWN_WAIT = 150, DOWN_REPEAT = 80;
+  var LOCK = 700, LOCK_RESETS = 15;
   var LEVELS = { slow: { goal: 3, fall: 1000 }, normal: { goal: 5, fall: 800 } };
 
   // 나올 때의 모양: 돌리는 상자의 한 변 n 과 그 안의 칸
@@ -58,17 +62,31 @@
     var g = {
       level: level, goal: LEVELS[level].goal, fall: fall, random: random,
       board: emptyRows(H), piece: null, next: '', bag: [],
-      lines: 0, helps: 0, status: 'playing', effect: null, clock: 0
+      lines: 0, helps: 0, status: 'playing', effect: null, clock: 0,
+      rest: 0,                                          // 10ms 가 안 되어 다음 프레임으로 넘긴 시간
+      held: [], side: null, sideLeft: 0, fast: false, fastLeft: 0
     };
-    g.piece = spawn(draw(g));
     g.next = draw(g);
+    nextPiece(g);
     return g;
+  }
+  function nextPiece(g) {
+    g.piece = spawn(g.next);
+    g.next = draw(g);
+    g.fallen = 0;                                       // 지난 낙하 시간
+    g.landed = 0;                                       // 닿아 있던 시간
+    g.touched = false;                                  // 한 번이라도 닿았는지
+    g.resets = 0;                                       // 닿은 시간을 다시 센 횟수
+    g.fast = false;                                     // 새로 눌러야 다시 빨라진다
+    g.sideLeft = SIDE_WAIT;                             // 새 블록이 벽까지 밀려가지 않게 다시 기다린다
   }
 
   // ---------- 움직이기 ----------
+  // 아이가 움직인 것. 닿은 뒤에 성공하면 닿은 시간을 다시 센다
   function tryMove(g, p) {
     if (!fits(g.board, p)) return false;
     g.piece = p;
+    if (g.touched && g.resets < LOCK_RESETS) { g.resets++; g.landed = 0; }
     return true;
   }
   function shift(g, dx) { return tryMove(g, moved(g.piece, dx, 0)); }
@@ -76,9 +94,70 @@
     if (g.piece.kind === 'O') return false;
     return KICKS.some(function (k) { return tryMove(g, moved(g.piece, k[0], k[1], 1)); });
   }
+  function drop(g) {
+    var p = moved(g.piece, 0, 1);
+    if (fits(g.board, p)) g.piece = p;
+  }
+
+  // ---------- 버튼 ----------
+  // by 는 누른 손가락(또는 'key'). 한 버튼을 두 손가락으로 누르면 둘 다 떼어야 뗀 것이다.
+  function isHeld(g, button) { return g.held.some(function (h) { return h.button === button; }); }
+  function follow(g, side) { g.side = side; g.sideLeft = SIDE_WAIT; }
+  function press(g, button, by) {
+    var already = isHeld(g, button);
+    g.held.push({ button: button, by: by });
+    if (already) return;
+    if (button === 'rotate') turn(g);
+    else if (button === 'down') { drop(g); g.fast = true; g.fastLeft = DOWN_WAIT; }
+    else { follow(g, button); shift(g, button === 'left' ? -1 : 1); }
+  }
+  function release(g, button, by) {
+    g.held = g.held.filter(function (h) { return h.button !== button || h.by !== by; });
+    if (isHeld(g, button)) return;
+    if (button === 'down') g.fast = false;
+    if (button === g.side) {
+      var other = button === 'left' ? 'right' : 'left';
+      follow(g, isHeld(g, other) ? other : null);
+    }
+  }
+  function releaseAll(g) { g.held = []; g.side = null; g.fast = false; }
+
+  // ---------- 시간 ----------
+  function tick(g, events) {
+    g.clock += TICK;
+    if (g.side && (g.sideLeft -= TICK) <= 0) {
+      g.sideLeft = SIDE_REPEAT;
+      shift(g, g.side === 'left' ? -1 : 1);
+    }
+    if (!fits(g.board, moved(g.piece, 0, 1))) {
+      g.fallen = 0;
+      g.touched = true;
+      if ((g.landed += TICK) >= LOCK) lock(g, events);
+    } else if (g.fast) {                                // 빠른 동안 원래 낙하 시간은 멈춰 있다
+      if ((g.fastLeft -= TICK) <= 0) { g.fastLeft = DOWN_REPEAT; drop(g); }
+    } else if ((g.fallen += TICK) >= g.fall) {
+      g.fallen = 0;
+      drop(g);
+    }
+  }
+  function lock(g, events) {
+    cells(g.piece).forEach(function (c) { g.board[c[1]][c[0]] = g.piece.kind; });
+    events.push('lock');
+    nextPiece(g);
+  }
+  // 지난 프레임 뒤로 흐른 시간을 넣으면 그 사이 일어난 일을 순서대로 준다
+  function frame(g, ms) {
+    var events = [];
+    if (!(ms > 0)) return events;
+    if (ms > LONG_STOP) { releaseAll(g); return events; }
+    g.rest += Math.min(ms, MAX_FRAME);
+    while (g.rest >= TICK - 1e-6) { g.rest -= TICK; tick(g, events); }   // 1e-6: 소수 오차
+    return events;
+  }
 
   root.Stack = {
     KINDS: KINDS, LEVELS: LEVELS,
-    spawn: spawn, cells: cells, draw: draw, newGame: newGame, shift: shift, turn: turn
+    spawn: spawn, cells: cells, draw: draw, newGame: newGame, shift: shift, turn: turn,
+    press: press, release: release, releaseAll: releaseAll, frame: frame
   };
 })(self);
