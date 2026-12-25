@@ -178,3 +178,7 @@ test('화면 크기 계산', () => {
   same([[1216, 800], [1216, 740], [1216, 640]].map(([w, h]) => { const l = S.layout(w, h); return [l.cell, l.button, l.portrait]; }), [[37, 148, false], [34, 137, false], [29, 118, false]]);
   assert.equal(S.layout(800, 1216).portrait, true);
 });
+test('멈출 자리는 한쪽이 먼저 걸리는 곳이고, 지금 블록은 그대로 있다', () => {
+  const g = game('slow', 'O'); g.board[20][4] = 'Z';
+  same(S.landing(g), { kind: 'O', r: 0, x: 4, y: 18 }); same(g.piece, S.spawn('O'));
+});

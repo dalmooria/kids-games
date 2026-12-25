@@ -104,6 +104,13 @@
     if (fits(g.board, p)) g.piece = p;
   }
 
+  // 지금 그대로 떨어지면 멈출 자리
+  function landing(g) {
+    var p = g.piece, below = moved(p, 0, 1);
+    while (fits(g.board, below)) { p = below; below = moved(p, 0, 1); }
+    return p;
+  }
+
   // ---------- 버튼 ----------
   // by 는 누른 손가락(또는 'key'). 한 버튼을 두 손가락으로 누르면 둘 다 떼어야 뗀 것이다.
   function isHeld(g, button) { return g.held.some(function (h) { return h.button === button; }); }
@@ -291,7 +298,7 @@
 
   root.Stack = {
     KINDS: KINDS, LEVELS: LEVELS, KEY: 'block_stack_v1',
-    spawn: spawn, cells: cells, draw: draw, newGame: newGame, shift: shift, turn: turn,
+    spawn: spawn, cells: cells, draw: draw, newGame: newGame, shift: shift, turn: turn, landing: landing,
     press: press, release: release, releaseAll: releaseAll, frame: frame, resume: resume,
     stars: stars, nextFall: nextFall, emptyStore: emptyStore, readStore: readStore, record: record, startGame: startGame,
     layout: layout

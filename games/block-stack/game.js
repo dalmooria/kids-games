@@ -9,6 +9,7 @@
     I: ['#FF6B6B', '#C92A2A'], O: ['#4DABF7', '#1864AB'], T: ['#FFD43B', '#E08A00'], S: ['#B197FC', '#6741D9'],
     Z: ['#3DDBB0', '#0B8A68'], J: ['#FF9A3C', '#C25400'], L: ['#FF9BC2', '#D6336C']
   };
+  var NAMES = { I: '막대', O: '네모', T: 'T 모양', S: 'S 모양', Z: 'Z 모양', J: 'J 모양', L: 'L 모양' };
   var KEYS = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'rotate', ArrowDown: 'down' };
   var EFFECT_MS = { clear: 350, help: 500 };
   var SOUNDS = { lock: [196], clear: [523, 784], help: [392, 523, 659], done: [523, 659, 784, 1047] };
@@ -88,19 +89,24 @@
   function drawBoard() {
     var ctx = prepare(board, 10, 20, size.cell), effect = game.effect;
     var calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var cells = effect || !game.piece ? [] : S.cells(game.piece), path = cells.length ? S.cells(S.landing(game)) : [];
+    // 블록 아래부터 멈출 자리까지. 한쪽이 먼저 걸리면 다른 쪽도 거기서 끝나서 아래에 남을 빈칸이 어둡게 보인다
+    function onPath(x, y) {
+      function low(list) { return Math.max.apply(null, list.filter(function (c) { return c[0] === x; }).map(function (c) { return c[1]; })); }
+      return y > low(cells) && y <= low(path);
+    }
     (effect ? effect.before : game.board).forEach(function (row, y) {
       if (y < TOP) return;
       var going = effect && effect.rows.indexOf(y) >= 0;
       row.forEach(function (kind, x) {
-        box(ctx, x * 40 + 1.5, (y - TOP) * 40 + 1.5, 37, 37, 8, 'rgba(255,255,255,.06)');
+        box(ctx, x * 40 + 1.5, (y - TOP) * 40 + 1.5, 37, 37, 8, onPath(x, y) ? 'rgba(255,255,255,.24)' : 'rgba(255,255,255,.06)');
         if (!kind || (going && calm)) return;
         ctx.globalAlpha = going ? effect.left / EFFECT_MS[effect.type] : 1;
         drawBlock(ctx, x, y - TOP, kind);
         ctx.globalAlpha = 1;
       });
     });
-    if (effect || !game.piece) return;
-    var cells = S.cells(game.piece);
+    if (!cells.length) return;
     cells.forEach(function (c) { if (c[1] >= TOP) drawBlock(ctx, c[0], c[1] - TOP, game.piece.kind); });
     drawEdge(ctx, cells);
   }
@@ -114,6 +120,14 @@
       var ctx = prepare(card.querySelector('canvas'), 5, goal, cell);
       for (var y = 0; y < goal; y++) for (var x = 0; x < 5; x++) drawBlock(ctx, x, y, S.KINDS[(goal - y) % 7]);
     });
+  }
+  function drawNext() {
+    var cells = S.cells({ kind: game.next, r: 0, x: 0, y: 0 });
+    var xs = cells.map(function (c) { return c[0]; }), ys = cells.map(function (c) { return c[1]; });
+    var top = Math.min.apply(null, ys), cols = Math.max.apply(null, xs) + 1, rows = Math.max.apply(null, ys) - top + 1;
+    var ctx = prepare($('#next'), cols, rows, size.button * 44 / 148);
+    cells.forEach(function (c) { drawBlock(ctx, c[0], c[1] - top, game.next); });
+    $('#next').setAttribute('aria-label', NAMES[game.next]);
   }
   function drawBars() {
     var on = Math.min(game.lines, game.goal);
@@ -131,6 +145,7 @@
     $('#play').hidden = !game;
     if (!game) return drawCards();
     drawBoard();
+    drawNext();
     drawBars();
     $('#msg').hidden = !(game.effect && game.effect.type === 'help');
     var over = game.status === 'done' && !game.effect, got = S.stars(game.helps);
