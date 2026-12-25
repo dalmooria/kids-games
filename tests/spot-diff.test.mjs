@@ -5,8 +5,8 @@ import vm from 'node:vm';
 
 const ctx = { self: {} };
 const load = (f) => vm.runInNewContext(readFileSync(new URL('../' + f, import.meta.url), 'utf8'), ctx);
-['shared/coins.js', 'games/spot-diff/scenes.js', 'games/spot-diff/rules.js'].forEach(load);
-const D = ctx.self.SpotScenes, R = ctx.self.SpotRules, C = ctx.self.Coins;
+['shared/coins.js', 'games/spot-diff/scenes.js', 'games/spot-diff/rules.js', 'games/spot-diff/draw.js'].forEach(load);
+const D = ctx.self.SpotScenes, R = ctx.self.SpotRules, C = ctx.self.Coins, G = ctx.self.SpotDraw;
 
 // 다른 환경(vm)에서 만든 배열은 deepEqual 이 실패하므로 글자로 바꿔 비교한다
 const J = JSON.stringify, ZONES = ['top', 'mid', 'low'], LEARN = ['count', 'clock', 'number', 'letter'];
@@ -164,4 +164,22 @@ test('기억 단계: 처음에 맞히면 별, 틀리면 한 번 더, 또 틀리�
   assert.equal(R.memTap(m, wrong()), 'again'); assert.equal(R.memTap(m, wrong()), 'reveal');
   R.memPeek(m); assert.equal(R.memTap(m, right()), 'right'); assert.equal(R.memTap(m, right()), 'right');
   assert.equal(J(m.items.map((i) => i.ok)), '[true,false,false,false,true]'); assert.equal(m.items[0].key, m.qs[0].key); assert.equal(R.memTap(m, 0), 'none');
+});
+
+// ---------- 그리기 ----------
+test('모든 물건을 그릴 수 있고, 물건과 색마다 다르게 보인다', () => {
+  const ids = Object.keys(D.THINGS), seen = ids.map((id) => G.thing({ id, color: 'red' }));
+  assert.equal(new Set(seen).size, ids.length); assert.equal(G.thing(null), '');
+  ids.filter((id) => D.THINGS[id].paint).forEach((id) => assert.equal(new Set(Object.keys(D.COLORS).map((color) => G.thing({ id, color }))).size, 5, id));
+  for (let v = 3; v <= 8; v++) assert.equal(G.thing({ id: 'count', v, item: '🍎' }).split('🍎').length - 1, v);
+});
+test('그려진 그림도 다른 점인 자리에서만 다르다', () => {
+  const rnd = rng(31), differ = (x, y) => all.filter((i) => G.thing(x[i]) !== G.thing(y[i]));
+  for (let t = 0; t < 500; t++) {
+    for (const stage of ['pic', 'learn']) {
+      const r = R.makeRound(stage, rnd); assert.equal(J(differ(r.a, r.b)), J(r.diffs.map((d) => d.slot).sort((x, y) => x - y)));
+      [r.a, r.b].forEach((pic) => { const s = G.svg(r.scene, pic); assert.equal(s.split('data-slot=').length - 1, 14); assert.doesNotMatch(s, /undefined|NaN|null/); });
+    }
+    R.makeMemory(rnd).forEach((q) => assert.equal(J(differ(q.before, q.after)), J([q.slot])));
+  }
 });

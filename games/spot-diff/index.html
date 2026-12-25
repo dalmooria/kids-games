@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>틀린그림찾기</title>
+<script src="../../shared/guard.js"></script>
+<link rel="stylesheet" href="../../shared/learn.css">
+<style>
+:root{--bg:#FEF9C3}
+#app{padding:16px;gap:12px}
+.top .ask{flex:1}
+/* 위 56, 아래 72, 여백 16과 12를 뺀 자리에 600:540 그림을 가장 크게 놓는다. 방향이 바뀌어도 다시 그리지 않는다 */
+.pics{flex:1;min-height:0;display:flex;justify-content:center;align-items:center;gap:16px}
+.pic{display:block;height:auto;flex:none;border-radius:24px;box-shadow:0 5px 0 rgba(0,0,0,.14);cursor:pointer;
+  width:min(calc((100vw - 48px) / 2),calc((100vh - 184px) * 10 / 9));touch-action:none;-webkit-touch-callout:none}
+.pics.one .pic{width:min(calc(100vw - 32px),calc((100vh - 184px) * 10 / 9))}
+@media (orientation:portrait){
+  .pics{flex-direction:column;gap:12px}
+  .pics:not(.one) .pic{width:min(calc(100vw - 32px),calc((100vh - 196px) / 2 * 10 / 9))}
+}
+.foot{height:72px;flex:none;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px}
+.told{font-size:clamp(18px,3.4vmin,26px);line-height:1.2}
+.foot .dots{flex:none}
+.foot button{justify-self:end;height:64px;padding:0 24px;font-size:clamp(18px,3.4vmin,25px)}
+.foot button:disabled{opacity:.45}
+.thing.no{animation:shake .3s}
+@keyframes shake{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+@media (prefers-reduced-motion:reduce){.thing.no{animation:none}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script src="../../shared/learn.js"></script>
+<script src="scenes.js"></script>
+<script src="rules.js"></script>
+<script src="draw.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

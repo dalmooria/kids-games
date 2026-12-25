@@ -43,4 +43,13 @@ window.GAMES = [
     color: '#C4B5FD',
     modes: ['듣고 고르기', '첫소리 찾기', '대문자 소문자', '빈칸 철자'],
   },
+  {
+    id: 'spot-diff',
+    kind: 'earn',
+    title: '틀린그림찾기',
+    desc: '두 그림에서 다른 곳을 찾아요',
+    icon: '🔍',
+    color: '#FCD34D',
+    modes: ['그림 찾기', '숫자와 글자', '기억해서 찾기'],
+  },
 ];
