@@ -1,0 +1,100 @@
+// 틀린그림찾기 규칙: 문제 만들기 (화면을 모른다)
+// 난수 rnd 는 0 이상 1 미만을 돌려주는 함수로, 밖에서 넣는다.
+//
+// 물건: { id, color, scale, flip } 또는 배움 물건 { id: 'count'|'clock'|'number'|'letter', v, item, color }. 빈자리는 null
+(function (root) {
+  'use strict';
+  var D = root.SpotScenes, SMALL = 0.65, TRIES = 200;
+  var PIC = ['color', 'size', 'flip', 'swap', 'only'], LEARN = ['count', 'clock', 'number', 'letter'];
+  var PIC_KEY = { color: '색', size: '크기', flip: '방향', swap: '다른 물건', only: '한쪽에만' };
+  var PIC_SAY = { color: '색이 달라요!', size: '크기가 달라요!', flip: '보는 방향이 달라요!', swap: '서로 다른 그림이에요!', only: '한쪽에만 있어요!' };
+  var LEARN_NAME = { count: '개수', clock: '시계', number: '숫자', letter: '글자' }, UNIT = { count: '개', clock: '시', number: '', letter: '' };
+
+  function pick(a, rnd) { return a[Math.floor(rnd() * a.length)]; }
+  function shuffle(a, rnd) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(rnd() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function flat(a) { return a.reduce(function (x, y) { return x.concat(y); }, []); }
+  function copy(o, k, v) { var c = Object.assign({}, o); c[k] = v; return c; }
+  function pickScene(rnd, last) { return pick(D.SCENES.filter(function (s) { return s.id !== last; }), rnd); }
+
+  // 보호자 기록에 남는 이름과 찾았을 때 읽어 주는 말. 두 값은 작은 것부터 적는다
+  function label(type, x, y) {
+    if (PIC_KEY[type]) return { key: '그림: ' + PIC_KEY[type], say: PIC_SAY[type] };
+    var v = x.v < y.v ? [x.v, y.v] : [y.v, x.v], u = UNIT[type], shown = type === 'clock' ? u : '';
+    return { key: LEARN_NAME[type] + ' ' + v[0] + shown + '/' + v[1] + shown, say: '하나는 ' + v[0] + u + ', 하나는 ' + v[1] + u + '!' };
+  }
+
+  // ---------- 물건 만들기 ----------
+  function thing(id, rnd) { return D.THINGS[id].paint ? { id: id, color: pick(flat(D.COLOR_PAIRS), rnd) } : { id: id }; }
+  function learnThing(id, rnd) {
+    if (id === 'count') return { id: id, v: 3 + Math.floor(rnd() * 6), item: pick(D.COUNT_ITEMS, rnd) };
+    if (id === 'clock') return { id: id, v: 1 + Math.floor(rnd() * 12) };
+    if (id === 'number') return { id: id, v: pick(flat(D.NUMBER_PAIRS), rnd), color: pick(['red', 'blue', 'orange', 'purple'], rnd) };
+    return { id: id, v: pick(flat(D.LETTER_PAIRS), rnd) };
+  }
+  // 물건 하나를 type 만큼만 다르게 바꾼 짝을 만든다
+  function changed(type, x, rnd) {
+    function other(pairs, v) { var p = pick(pairs.filter(function (p) { return p.indexOf(v) >= 0; }), rnd); return p[0] === v ? p[1] : p[0]; }
+    if (type === 'color') return copy(x, 'color', other(D.COLOR_PAIRS, x.color));
+    if (type === 'size') return copy(x, 'scale', SMALL);
+    if (type === 'flip') return copy(x, 'flip', true);
+    if (type === 'swap') return copy(x, 'id', D.THINGS[x.id].swap);
+    if (type === 'only') return null;
+    if (type === 'count') return copy(x, 'v', x.v === 3 ? 4 : x.v === 8 ? 7 : x.v + (rnd() < 0.5 ? 1 : -1));
+    if (type === 'clock') return copy(x, 'v', (x.v - 1 + (rnd() < 0.5 ? 2 : 8) + Math.floor(rnd() * 3)) % 12 + 1);
+    return copy(x, 'v', other(type === 'number' ? D.NUMBER_PAIRS : D.LETTER_PAIRS, x.v));
+  }
+  function fits(type, id) {
+    var t = D.THINGS[id];
+    return type === 'color' ? !!t.paint : type === 'flip' ? !!t.flip : type === 'swap' ? !!t.swap : true;
+  }
+
+  // ---------- 1, 2단계 ----------
+  function tryRound(stage, scene, rnd) {
+    var a = [], b = [], diffs = [], free = shuffle(scene.slots.map(function (s, i) { return i; }), rnd), used = [{}, {}];
+    function takeSlot(ok) { for (var i = 0; i < free.length; i++) if (ok(scene.slots[free[i]].zone)) return free.splice(i, 1)[0]; return -1; }
+    function room(n, id) { return (used[n][id] || 0) < 2; }
+    function place(slot, x, y, type) {
+      if (type && rnd() < 0.5) { var t = x; x = y; y = t; }
+      a[slot] = x; b[slot] = y;
+      [x, y].forEach(function (o, n) { if (o) used[n][o.id] = (used[n][o.id] || 0) + 1; });
+      if (type) { var l = label(type, x, y); diffs.push({ slot: slot, type: type, key: l.key, say: l.say }); }
+    }
+    var types;
+    if (stage === 'learn') {
+      var asked = shuffle(LEARN, rnd).slice(0, 3), kinds = ['count', 'count', 'clock', 'number', 'number', 'letter', 'letter'];
+      types = shuffle(PIC, rnd).slice(0, 2);
+      for (var i = 0; i < kinds.length; i++) {
+        var id = kinds[i], at = asked.indexOf(id), slot = takeSlot(function (z) { return id === 'count' ? z !== 'top' : z !== 'low'; });
+        if (slot < 0) return null;
+        var x = learnThing(id, rnd);
+        if (at >= 0) { asked.splice(at, 1); place(slot, x, changed(id, x, rnd), id); } else place(slot, x, x);
+      }
+    } else types = shuffle(PIC.concat(PIC), rnd).slice(0, 5);
+
+    for (var k = 0; k < types.length; k++) {
+      var type = types[k], choice = null;
+      var where = takeSlot(function (z) {
+        var ids = scene.things[z].filter(function (id) {
+          var w = type === 'swap' ? D.THINGS[id].swap : id;
+          return fits(type, id) && room(0, id) && room(1, id) && room(0, w) && room(1, w);
+        });
+        if (!ids.length) return false;
+        choice = pick(ids, rnd); return true;
+      });
+      if (where < 0) return null;
+      var one = thing(choice, rnd); place(where, one, changed(type, one, rnd), type);
+    }
+    while (free.length) {
+      var s = free.pop(), left = scene.things[scene.slots[s].zone].filter(function (id) { return room(0, id) && room(1, id); });
+      if (!left.length) return null;
+      var same = thing(pick(left, rnd), rnd); place(s, same, same);
+    }
+    return { stage: stage, scene: scene.id, a: a, b: b, diffs: shuffle(diffs, rnd) };
+  }
+  function makeRound(stage, rnd, last) {
+    for (var i = 0; i < TRIES; i++) { var r = tryRound(stage, pickScene(rnd, last), rnd); if (r) return r; }
+    throw new Error('문제를 만들 수 없음: ' + stage);
+  }
+
+  root.SpotRules = { label: label, makeRound: makeRound };
+})(typeof self !== 'undefined' ? self : this);
