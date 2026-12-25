@@ -94,10 +94,10 @@ def recolor(job):
         keep = ImageChops.subtract(keep, shell_mask(im, art).filter(ImageFilter.MaxFilter(3)))
 
     portion = ImageMath.lambda_eval(lambda a: a['convert'](a['float'](a['x']) * 255 / (a['x'] + a['y'] + a['z'] + 1), 'L'), x=x, y=y, z=z)      # 몸 색의 몫
-    x = ImageChops.multiply(x, portion.point(lambda k: max(0, min(255, (k - 50) * 4))))      # 배의 그늘은 그대로 둔다
-    if 60 < h0 * 360 < 170:      # 초록 몸: 볼과 섞인 색이 배의 그늘과 같아서, 볼에서 먼 황갈색은 배로 보고 그대로 둔다
+    mixed, x = x, ImageChops.multiply(x, portion.point(lambda k: max(0, min(255, (k - 50) * 4))))      # 배의 그늘은 그대로 둔다
+    if 60 < h0 * 360 < 170:      # 초록 몸: 볼과 섞인 색이 배의 그늘과 같다. 볼 가까이는 섞인 몸 색을 모두 바꾸고, 먼 황갈색은 배로 보고 그대로 둔다
         tan = h.point([round(255 * max(0, min(1, (58 - i * 360 / 255) / 8))) for i in range(256)])
-        x = ImageChops.multiply(x, ImageChops.invert(ImageChops.multiply(tan, ImageChops.invert(cheeks(h, s, v)))))
+        x = Image.composite(mixed, ImageChops.multiply(x, ImageChops.invert(tan)), cheeks(h, s, v))
     part = [ImageChops.subtract(ImageChops.add(c, x.point(lambda k: min(255, round(k / 200 * max(0, want - old))))),
                                 x.point(lambda k: min(255, round(k / 200 * max(0, old - want))))) for c, old, want in zip(rgb.split(), body, new)]
     turn = to - h0 * 360
