@@ -91,3 +91,55 @@ test('60Hz와 90Hz로 나눠 흘려도 같고, 오래 멈췄다 돌아오면 움
   const g = game(); S.press(g, 'right', 'a'); const p = { ...g.piece }; S.frame(g, 251); same(g.piece, p); run(g, 500); assert.equal(g.piece.x, p.x);
   const h = game(); S.frame(h, 200); assert.equal(h.clock, 50); for (const ms of [0, -5, NaN]) S.frame(h, ms); assert.equal(h.clock, 50);
 });
+test('효과 중: 움직이지 않고, 뗀 버튼은 남지 않고, 누르고 있던 것은 끝난 뒤 다시 센다', () => {
+  const clearing = () => { const g = game('slow', 'I'); fill(g, 21, [3, 4, 5, 6]); floor(g); return g; };
+  let g = clearing(); S.press(g, 'down', 'a'); S.press(g, 'left', 'b'); S.release(g, 'left', 'b'); g.piece.x = 3; run(g, 700); assert.equal(g.effect.type, 'clear'); assert.equal(g.effect.left, 350);
+  S.release(g, 'down', 'a'); const at = { ...g.piece };
+  S.press(g, 'rotate', 'c'); S.release(g, 'rotate', 'c'); S.press(g, 'left', 'd'); S.release(g, 'left', 'd'); S.press(g, 'down', 'e');
+  run(g, 350); assert.equal(g.effect, null); same(g.piece, at); run(g, 990); assert.equal(g.piece.y, at.y); // 효과 중에 누른 내리기는 빨라지지 않는다
+  g = clearing(); run(g, 700); S.press(g, 'right', 'a'); run(g, 350); const x = g.piece.x; run(g, 240); assert.equal(g.piece.x, x); run(g, 10); assert.equal(g.piece.x, x + 1);
+});
+test('1줄과 4줄을 지우면 위의 줄이 내려오고, 보이지 않는 줄도 같다', () => {
+  let g = game('normal', 'I'); fill(g, 21, [3, 4, 5, 6]); g.board[20][0] = 'Z'; floor(g); run(g, 700);
+  assert.equal(g.lines, 1); assert.equal(g.board[21][0], 'Z'); assert.equal(g.board[20][0], ''); same(g.effect.rows, [21]);
+  g = game('normal', 'I'); for (let y = 18; y < 22; y++) fill(g, y, [0]); g.board[17][5] = 'Z'; g.piece = { kind: 'I', r: 1, x: -2, y: 18 }; run(g, 700);
+  assert.equal(g.lines, 4); assert.equal(g.board[21][5], 'Z'); assert.equal(g.board.flat().filter(Boolean).length, 1);
+  g = game('normal', 'I'); fill(g, 1, [0]); fill(g, 2, [0]); g.board[5][0] = 'Z'; g.piece = { kind: 'I', r: 1, x: -2, y: 1 }; run(g, 700); assert.equal(g.lines, 2);
+});
+test('목표를 넘겨도 끝나고, 이긴 순간에는 나올 칸이 막혀 있어도 도와주지 않는다', () => {
+  let g = game('slow', 'I'); g.lines = 2; for (let y = 18; y < 22; y++) fill(g, y, [0]);
+  g.piece = { kind: 'I', r: 1, x: -2, y: 18 }; run(g, 700); assert.equal(g.status, 'done'); assert.equal(g.lines, 6); assert.equal(g.piece, null);
+  g = game('slow', 'I'); g.lines = 2; for (let y = 1; y < 21; y++) fill(g, y, [0, 9]); fill(g, 21, [0]);
+  g.piece = { kind: 'I', r: 1, x: -2, y: 18 }; same(run(g, 700), ['lock', 'clear', 'done']); assert.equal(g.lines, 3); assert.equal(g.helps, 0);
+});
+test('나올 칸이 막히면 아래 4줄을 치우고 모은 줄이 1 늘어난다', () => {
+  const g = game('slow', 'O'); for (let y = 4; y < 22; y++) fill(g, y, [9]); g.board[17][0] = 'Z'; g.next = 'T'; const ev = run(g, 700);
+  same(ev, ['lock', 'help']); assert.equal(g.lines, 1); assert.equal(g.helps, 1); assert.equal(g.effect.type, 'help'); assert.equal(g.effect.left, 500);
+  assert.equal(g.board[21][0], 'Z'); assert.equal(g.piece.kind, 'T'); assert.equal(g.status, 'playing');
+  const h = game('slow', 'O'); for (let y = 4; y < 22; y++) fill(h, y, [9]); h.lines = 2; same(run(h, 700), ['lock', 'help', 'done']);
+});
+test('아무렇게나 놓아도 한 판은 블록 85개, 105개 안에 끝난다', () => {
+  for (const [level, max] of [['slow', 85], ['normal', 105]]) for (let n = 1; n <= 40; n++) {
+    const g = S.newGame(level, S.LEVELS[level].fall, rng(n)), rand = rng(n + 99); let blocks = 0;
+    while (g.status !== 'done') {
+      const b = ['left', 'right', 'rotate'][Math.floor(rand() * 3)]; for (let i = Math.floor(rand() * 6); i > 0; i--) { S.press(g, b, 'a'); S.release(g, b, 'a'); }
+      S.press(g, 'down', 'a'); let ev = []; while (!ev.includes('lock')) ev = S.frame(g, 10); S.release(g, 'down', 'a'); blocks++; assert.ok(blocks <= max);
+    }
+  }
+});
+test('입력 없이 블록 두 개가 놓이면 멈추고, 계속하기 뒤에는 0부터 센다', () => {
+  const g = game(), lockOne = () => { floor(g); return run(g, 700); };
+  assert.ok(!lockOne().includes('idle')); S.press(g, 'left', 'a'); S.release(g, 'left', 'a'); assert.ok(!lockOne().includes('idle'));
+  assert.ok(!lockOne().includes('idle')); assert.ok(lockOne().includes('idle')); assert.equal(g.status, 'idle');
+  const p = { ...g.piece }; S.press(g, 'left', 'a'); run(g, 5000); same(g.piece, p);
+  S.resume(g); assert.ok(!lockOne().includes('idle')); assert.ok(lockOne().includes('idle'));
+});
+test('누르고만 있는 것은 입력으로 치지 않는다', () => {
+  const g = game('slow', 'O'); S.press(g, 'left', 'a'); floor(g); while (!S.frame(g, 10).includes('lock')); 
+  floor(g); while (!S.frame(g, 10).includes('lock')); assert.equal(g.status, 'playing'); floor(g); while (!S.frame(g, 10).includes('lock')); assert.equal(g.status, 'idle');
+});
+test('판이 끝난 뒤에 누르거나 시간이 흘러도 아무 일이 없다', () => {
+  const g = game('slow', 'I'); fill(g, 21, [3, 4, 5, 6]); g.lines = 2; floor(g); run(g, 700); assert.equal(g.status, 'done');
+  for (const b of ['left', 'right', 'down', 'rotate']) { S.press(g, b, 'a'); S.release(g, b, 'a'); }
+  same(run(g, 1000), []); assert.equal(g.effect, null); S.resume(g); assert.equal(g.status, 'done'); assert.equal(g.lines, 3);
+});

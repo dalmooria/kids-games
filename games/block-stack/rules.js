@@ -7,6 +7,8 @@
   var MAX_FRAME = 50, LONG_STOP = 250;
   var SIDE_WAIT = 250, SIDE_REPEAT = 80, DOWN_WAIT = 150, DOWN_REPEAT = 80;
   var LOCK = 700, LOCK_RESETS = 15;
+  var EFFECT = { clear: 350, help: 500 };
+  var HELP_ROWS = 4, QUIET_MAX = 2;
   var LEVELS = { slow: { goal: 3, fall: 1000 }, normal: { goal: 5, fall: 800 } };
 
   // 나올 때의 모양: 돌리는 상자의 한 변 n 과 그 안의 칸
@@ -64,7 +66,8 @@
       board: emptyRows(H), piece: null, next: '', bag: [],
       lines: 0, helps: 0, status: 'playing', effect: null, clock: 0,
       rest: 0,                                          // 10ms 가 안 되어 다음 프레임으로 넘긴 시간
-      held: [], side: null, sideLeft: 0, fast: false, fastLeft: 0
+      held: [], side: null, sideLeft: 0, fast: false, fastLeft: 0,
+      quiet: 0                                          // 입력 없이 놓인 블록이 이어진 수
     };
     g.next = draw(g);
     nextPiece(g);
@@ -77,6 +80,7 @@
     g.landed = 0;                                       // 닿아 있던 시간
     g.touched = false;                                  // 한 번이라도 닿았는지
     g.resets = 0;                                       // 닿은 시간을 다시 센 횟수
+    g.used = false;                                     // 이 블록이 나온 뒤 새로 누른 적이 있는지
     g.fast = false;                                     // 새로 눌러야 다시 빨라진다
     g.sideLeft = SIDE_WAIT;                             // 새 블록이 벽까지 밀려가지 않게 다시 기다린다
   }
@@ -104,12 +108,18 @@
   function isHeld(g, button) { return g.held.some(function (h) { return h.button === button; }); }
   function follow(g, side) { g.side = side; g.sideLeft = SIDE_WAIT; }
   function press(g, button, by) {
-    var already = isHeld(g, button);
+    if (g.status !== 'playing') return;
+    var already = isHeld(g, button), still = !!g.effect;  // 효과 중에는 누름만 기록한다
     g.held.push({ button: button, by: by });
+    g.used = true;
     if (already) return;
-    if (button === 'rotate') turn(g);
-    else if (button === 'down') { drop(g); g.fast = true; g.fastLeft = DOWN_WAIT; }
-    else { follow(g, button); shift(g, button === 'left' ? -1 : 1); }
+    if (button === 'left' || button === 'right') {
+      follow(g, button);
+      if (!still) shift(g, button === 'left' ? -1 : 1);
+    } else if (!still) {
+      if (button === 'rotate') turn(g);
+      else { drop(g); g.fast = true; g.fastLeft = DOWN_WAIT; }
+    }
   }
   function release(g, button, by) {
     g.held = g.held.filter(function (h) { return h.button !== button || h.by !== by; });
@@ -125,6 +135,11 @@
   // ---------- 시간 ----------
   function tick(g, events) {
     g.clock += TICK;
+    if (g.effect) {
+      if ((g.effect.left -= TICK) <= 0) { g.effect = null; g.sideLeft = SIDE_WAIT; }
+      return;
+    }
+    if (g.status !== 'playing') return;
     if (g.side && (g.sideLeft -= TICK) <= 0) {
       g.sideLeft = SIDE_REPEAT;
       shift(g, g.side === 'left' ? -1 : 1);
@@ -140,10 +155,48 @@
       drop(g);
     }
   }
+  function without(board, rows) {
+    return emptyRows(rows.length).concat(board.filter(function (_, y) { return rows.indexOf(y) < 0; }));
+  }
+  function startEffect(g, type, before, rows) {
+    g.effect = { type: type, left: EFFECT[type], before: before, rows: rows };
+  }
+  // 놓이는 순간의 일은 한 번에 계산한다. 효과가 나오는 중에 화면이 닫혀도 잃는 것이 없다
   function lock(g, events) {
     cells(g.piece).forEach(function (c) { g.board[c[1]][c[0]] = g.piece.kind; });
     events.push('lock');
+    g.quiet = g.used ? 0 : g.quiet + 1;
+
+    var before = g.board, full = [], kept = [];
+    before.forEach(function (row, y) { (row.every(Boolean) ? full : kept).push(y); });
+    if (full.length) {
+      g.board = without(before, full);
+      g.lines += full.length;
+      startEffect(g, 'clear', before, full);
+      events.push('clear');
+    }
+    if (g.lines >= g.goal) return finish(g, events);     // 이긴 순간에는 도와주지 않는다
+
     nextPiece(g);
+    if (!fits(g.board, g.piece)) {
+      var rows = full.concat(kept.slice(-HELP_ROWS)).sort(function (a, b) { return a - b; });
+      g.board = without(before, rows);
+      g.lines++;
+      g.helps++;
+      startEffect(g, 'help', before, rows);
+      events.push('help');
+      if (g.lines >= g.goal) return finish(g, events);
+    }
+    if (g.quiet >= QUIET_MAX) { g.status = 'idle'; releaseAll(g); events.push('idle'); }
+  }
+  function finish(g, events) {
+    g.status = 'done';
+    g.piece = null;
+    releaseAll(g);
+    events.push('done');
+  }
+  function resume(g) {
+    if (g.status === 'idle') { g.status = 'playing'; g.quiet = 0; }
   }
   // 지난 프레임 뒤로 흐른 시간을 넣으면 그 사이 일어난 일을 순서대로 준다
   function frame(g, ms) {
@@ -158,6 +211,6 @@
   root.Stack = {
     KINDS: KINDS, LEVELS: LEVELS,
     spawn: spawn, cells: cells, draw: draw, newGame: newGame, shift: shift, turn: turn,
-    press: press, release: release, releaseAll: releaseAll, frame: frame
+    press: press, release: release, releaseAll: releaseAll, frame: frame, resume: resume
   };
 })(self);
