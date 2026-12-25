@@ -1,4 +1,4 @@
-// 틀린그림찾기 규칙: 문제 만들기 (화면을 모른다)
+// 틀린그림찾기 규칙: 문제 만들기, 누르기, 힌트, 별 (화면을 모른다)
 // 난수 rnd 는 0 이상 1 미만을 돌려주는 함수로, 밖에서 넣는다.
 //
 // 물건: { id, color, scale, flip } 또는 배움 물건 { id: 'count'|'clock'|'number'|'letter', v, item, color }. 빈자리는 null
@@ -96,5 +96,36 @@
     throw new Error('문제를 만들 수 없음: ' + stage);
   }
 
-  root.SpotRules = { label: label, makeRound: makeRound };
+  // ---------- 누르기, 힌트, 별 ----------
+  function slotAt(sceneId, x, y) {
+    var s = D.SCENES.filter(function (s) { return s.id === sceneId; })[0].slots, half = D.SLOT / 2;
+    for (var i = 0; i < s.length; i++) if (Math.abs(x - s[i].x) <= half && Math.abs(y - s[i].y) <= half) return i;
+    return -1;
+  }
+  function newPlay(round) { return { round: round, found: [], hinted: [], wrong: [], hint: -1 }; }
+  function diffAt(p, slot) { return p.round.diffs.filter(function (d) { return d.slot === slot; })[0]; }
+  function isDone(p) { return p.found.length === p.round.diffs.length; }
+  function tap(p, slot) {
+    if (slot < 0 || p.found.indexOf(slot) >= 0 || p.wrong.indexOf(slot) >= 0) return 'none';
+    if (!diffAt(p, slot)) { p.wrong.push(slot); return 'wrong'; }
+    p.found.push(slot); if (p.hint === slot) p.hint = -1;
+    return 'found';
+  }
+  function useHint(p, rnd) {
+    if (p.hint >= 0) return p.hint;
+    var left = p.round.diffs.filter(function (d) { return p.found.indexOf(d.slot) < 0; });
+    if (!left.length) return -1;
+    p.hint = pick(left, rnd).slot; p.hinted.push(p.hint);
+    return p.hint;
+  }
+  // 게임방에 알릴 결과. 힌트로 찾은 것은 별이 없고, 잘못 누른 물건 2개마다 나중에 찾은 것부터 별을 하나 뺀다.
+  // 벌점이 없으면 보지 않고 다 눌러도 코인을 받는다.
+  function items(p) {
+    var list = p.found.map(function (slot) { return { key: diffAt(p, slot).key, ok: p.hinted.indexOf(slot) < 0 }; });
+    var lose = Math.floor(p.wrong.length / 2);
+    for (var i = list.length - 1; i >= 0 && lose > 0; i--) if (list[i].ok) { list[i] = { key: '짐작으로 누름', ok: false }; lose--; }
+    return list;
+  }
+
+  root.SpotRules = { label: label, makeRound: makeRound, slotAt: slotAt, newPlay: newPlay, tap: tap, useHint: useHint, isDone: isDone, items: items };
 })(typeof self !== 'undefined' ? self : this);

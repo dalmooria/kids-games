@@ -91,3 +91,49 @@ test('부모 기록과 읽어 주는 말은 작은 값부터 적는다', () => {
     { key: '그림: 색', say: '색이 달라요!' }, { key: '그림: 크기', say: '크기가 달라요!' }, { key: '그림: 방향', say: '보는 방향이 달라요!' },
     { key: '그림: 다른 물건', say: '서로 다른 그림이에요!' }, { key: '그림: 한쪽에만', say: '한쪽에만 있어요!' }]));
 });
+
+// ---------- 누르기, 힌트, 별 ----------
+const all = [...Array(14).keys()];
+const shuffle = (a, rnd) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+// 부를 때마다 새 지갑을 쓴다. 함께 쓰면 하루 상한에 걸려 무엇이든 0이 된다
+const coin = (list) => C.round(C.defaults(), 'k1', { game: 'spot-diff', mode: 'pic', items: list }, '2026-12-25').granted;
+const start = (seed = 1) => { const r = R.makeRound('pic', rng(seed)), hit = r.diffs.map((d) => d.slot); return { p: R.newPlay(r), hit: [...hit], miss: all.filter((i) => !hit.includes(i)) }; };
+
+test('누른 좌표를 자리로 바꾼다', () => {
+  D.SCENES.forEach((s) => s.slots.forEach((q, i) => { assert.equal(R.slotAt(s.id, q.x, q.y), i); assert.equal(R.slotAt(s.id, q.x + 54, q.y - 54), i); }));
+  assert.equal(R.slotAt(D.SCENES[0].id, -5, -5), -1);
+});
+test('같은 자리를 여러 번 눌러도 한 번으로 센다', () => {
+  const { p, hit, miss } = start();
+  assert.equal(R.tap(p, hit[0]), 'found'); assert.equal(R.tap(p, hit[0]), 'none');
+  assert.equal(R.tap(p, miss[0]), 'wrong'); assert.equal(R.tap(p, miss[0]), 'none'); assert.equal(R.tap(p, -1), 'none');
+  assert.equal(p.found.length, 1); assert.equal(p.wrong.length, 1); assert.equal(R.isDone(p), false);
+});
+test('힌트는 찾을 때까지 하나만 나오고, 다른 것을 먼저 찾아도 남는다', () => {
+  const { p, hit } = start(), h = R.useHint(p, rng(3));
+  assert.ok(hit.includes(h)); assert.equal(R.useHint(p, rng(4)), h); assert.equal(p.hinted.length, 1);
+  const other = hit.find((s) => s !== h); assert.equal(R.tap(p, other), 'found'); assert.equal(p.hint, h);
+  assert.equal(R.tap(p, h), 'found'); assert.equal(p.hint, -1);
+  const next = R.useHint(p, rng(5)); assert.ok(hit.includes(next) && next !== h && next !== other);
+  hit.forEach((s) => R.tap(p, s)); assert.equal(R.isDone(p), true); assert.equal(R.useHint(p, rng(6)), -1);
+});
+test('별: 힌트와 잘못 누른 물건의 모든 조합에서 별과 코인이 맞는다', () => {
+  for (let h = 0; h <= 5; h++) for (let w = 0; w <= 9; w++) {
+    const { p, hit, miss } = start(h * 10 + w + 1);
+    miss.slice(0, w).forEach((s) => R.tap(p, s));
+    for (let i = 0; i < h; i++) R.tap(p, R.useHint(p, rng(i))); hit.forEach((s) => R.tap(p, s));
+    const list = R.items(p), stars = Math.max(0, 5 - h - Math.floor(w / 2)), lost = Math.min(5 - h, Math.floor(w / 2));
+    assert.equal(list.length, 5); assert.equal(list.filter((i) => i.ok).length, stars, h + '/' + w);
+    assert.equal(list.filter((i) => i.key === '짐작으로 누름').length, lost);
+    assert.equal(coin(list), stars >= 4 ? 1 : 0);
+  }
+});
+test('잘못 눌러 줄어든 별은 나중에 찾은 것부터 뺀다', () => {
+  const { p, hit, miss } = start(); hit.forEach((s) => R.tap(p, s)); miss.slice(0, 2).forEach((s) => R.tap(p, s));
+  assert.equal(J(R.items(p).map((i) => i.ok)), '[true,true,true,true,false]'); assert.equal(R.items(p)[0].key, p.round.diffs[0].key);
+});
+test('보지 않고 모두 누르면 코인을 거의 받지 못한다', () => {
+  const rnd = rng(11), N = 20000, base = R.makeRound('pic', rnd); let got = 0;
+  for (let t = 0; t < N; t++) { const p = R.newPlay(base); for (const s of shuffle([...all], rnd)) { R.tap(p, s); if (R.isDone(p)) break; } got += coin(R.items(p)); }
+  assert.ok(got / N > 0.005 && got / N < 0.05, String(got / N)); // 0 이면 테스트가 잘못된 것이다
+});
