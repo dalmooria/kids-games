@@ -185,10 +185,27 @@
   }
 
   // ---------- 입력 ----------
-  cards.forEach(function (card) { card.addEventListener('click', function () { start(card.dataset.level); }); });
-  $('#again').addEventListener('click', function () { start(game.level); });
-  $('#home').addEventListener('click', goHome);
-  $('#resume').addEventListener('click', function () { S.resume(game); dirty = true; });
+  // 카드와 안내 버튼. 다른 손가락이 화면에 닿아 있으면 click 이 오지 않으므로 손을 뗄 때 직접 받는다
+  function onTap(button, fn) {
+    var by = null;
+    function tap() { if (!hubPaused()) fn(); }
+    button.addEventListener('pointerdown', function (e) {
+      by = e.pointerId;
+      try { button.setPointerCapture(by); } catch (err) { /* 이미 뗀 손가락 */ }
+    });
+    button.addEventListener('pointerup', function (e) {
+      if (e.pointerId !== by) return;
+      by = null;
+      var r = button.getBoundingClientRect();
+      if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) tap();
+    });
+    button.addEventListener('pointercancel', function () { by = null; });
+    button.addEventListener('click', function (e) { if (e.detail === 0) tap(); });   // 키보드로 누른 것
+  }
+  cards.forEach(function (card) { onTap(card, function () { start(card.dataset.level); }); });
+  onTap($('#again'), function () { if (game) start(game.level); });
+  onTap($('#home'), goHome);
+  onTap($('#resume'), function () { if (game) S.resume(game); dirty = true; });
   pads.forEach(function (pad) {
     var button = pad.dataset.b;
     function up(e) { if (game) S.release(game, button, e.pointerId); }
