@@ -83,6 +83,33 @@ def teal_cheeks(rgb, body, h, s, v):
     return ImageChops.multiply(near, ImageChops.invert(other)), two
 
 
+def red_body(rgb, h, s, v):
+    """붉은 몸(돛과 반점까지)인 곳. 볼의 분홍과 색상각이 같아서 붉은 정도로 가르고, 혀와 입안은 뺀다"""
+    r, g, _ = rgb.split()
+    red = ImageMath.lambda_eval(lambda a: a['convert'](a['min'](a['max'](((a['float'](a['r']) - a['g']) / (a['r'] + 1) - .28) * 3000, 0), 255), 'L'), r=r, g=g)
+    w = rgb.width
+    on = bytearray(ImageChops.multiply(red.point(lambda c: 255 if c > 205 else 0), v.point(lambda c: 255 if c > 120 else 0)).tobytes())
+    pale = ImageChops.multiply(s.point(lambda c: 255 if c < 135 else 0), v.point(lambda c: 255 if c > 178 else 0)).tobytes()
+    cheek, drop, big = ImageChops.multiply(cheeks(h, s, v), v.point(lambda c: 255 if c > 180 else 0)).tobytes(), bytearray(len(on)), bytearray(len(on))
+    for i in range(len(on)):        # 떨어져 있는 덩어리마다: 옅은 분홍이 반을 넘으면 혀나 볼이고, 볼 안에 있는 작은 것은 빗금이다
+        if not on[i]:
+            continue
+        on[i], lump = 0, [i]
+        for j in lump:
+            for k in (j - 1, j + 1, j - w, j + w):
+                if 0 <= k < len(on) and on[k]:
+                    on[k] = 0
+                    lump.append(k)
+        size = len(lump)
+        if size > 60 and sum(1 for j in lump if pale[j]) > size / 2 or size < 120 and all(cheek[j] > 128 for j in lump):
+            for j in lump:
+                drop[j] = 255
+                big[j] = 255 if size > 300 else 0
+    drop, big = (Image.frombytes('L', rgb.size, bytes(x)) for x in (drop, big))
+    mouth = ImageChops.multiply(big.filter(ImageFilter.MaxFilter(51)), v.point(lambda c: 255 if c < 165 else 0))
+    return ImageChops.subtract(red, ImageChops.lighter(drop.filter(ImageFilter.MaxFilter(5)), mouth))
+
+
 def shell_mask(im, art):
     """hatch 그림에서 알껍데기인 곳. 모든 종류가 같은 알을 쓰므로, 다른 종류 대부분과 색이 같은 곳이다"""
     others = [o for o in (Image.open(f).convert('RGBA') for f in sorted(art.glob('*-0/hatch.webp'))) if ImageChops.difference(im, o).getbbox()]
@@ -125,7 +152,10 @@ def recolor(job):
     turned = h.point([round(255 * max(0, min(1, (gap * .55 - abs((i * 360 / 255 - h0 * 360 + 180) % 360 - 180)) / 6))) for i in range(256)])
     turned = ImageChops.multiply(turned, s.point(lambda c: max(0, min(255, (c - 60) * 10))))
     pure = ImageChops.lighter(portion.point(lambda k: max(0, min(255, (k - 183) * 6))), turned)
-    done = Image.composite(Image.composite(whole, Image.merge('RGB', part), pure), rgb, keep).split()
+    done = Image.composite(whole, Image.merge('RGB', part), pure)
+    if h0 * 360 < 20 and s0 > .5:
+        done = Image.composite(whole, rgb, red_body(rgb, h, s, v))
+    done = Image.composite(done, rgb, keep).split()
     save(Image.merge('RGBA', (*done, im.getchannel('A'))), out)
     return out
 
