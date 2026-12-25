@@ -26,7 +26,7 @@ COLORS = {
     'stego': ((26, 22), [(205, .8, 1.0), (110, .75, .95)]),
     'ankylo': ((30, 22), [(255, .8, 1.05), (150, .8, 1.0)]),
     'para': ((345, 35), [(190, 1.0, .98), (45, 1.3, 1.0)]),
-    'raptor': ((178, 45), [(18, .95, 1.08), (268, .7, 1.05)]),
+    'raptor': ((178, 45), [(48, 1.75, 1.25), (268, .7, 1.05)]),
     'spino': ((12, 24), [(222, .75, 1.05), (135, .7, .95)]),
     'pachy': ((275, 45), [(170, 1.0, 1.0), (25, 1.3, 1.05)]),
     'dilo': ((225, 40), [(350, .9, 1.1), (150, .8, 1.05)]),
@@ -69,6 +69,20 @@ def cheeks(h, s, v):
     return pink.filter(ImageFilter.MinFilter(5)).filter(ImageFilter.MaxFilter(45)).filter(ImageFilter.GaussianBlur(3))
 
 
+def teal_cheeks(rgb, body, h, s, v):
+    """청록 몸의 볼 둘레와, 그곳을 몸 색과 분홍 둘로만 풀었을 때의 몸 색의 양(200 이 1)"""
+    def band(c, lo, hi):
+        return c.point(lambda i: 255 if lo < i < hi else 0)
+    pink = ImageChops.multiply(band(h, 3, 20), ImageChops.multiply(band(s, 35, 140), band(v, 185, 256)))
+    near = pink.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.MaxFilter(45)).filter(ImageFilter.GaussianBlur(3))
+    r, g, _ = rgb.split()
+    lo, hi = body[0] - body[1], PINK[0] - PINK[1]
+    two = ImageMath.lambda_eval(lambda a: a['convert'](a['min'](a['max']((hi - (a['float'](a['r']) - a['float'](a['g']))) * 200 / (hi - lo), 0), 200), 'L'), r=r, g=g)
+    warm = ImageChops.subtract(r, g).point(lambda i: 255 if i > 6 else 0)
+    other = ImageChops.multiply(warm, ImageChops.lighter(band(s, 110, 256), ImageChops.multiply(band(h, 21, 45), band(s, 58, 256))))      # 눈, 입, 배
+    return ImageChops.multiply(near, ImageChops.invert(other)), two
+
+
 def shell_mask(im, art):
     """hatch 그림에서 알껍데기인 곳. 모든 종류가 같은 알을 쓰므로, 다른 종류 대부분과 색이 같은 곳이다"""
     others = [o for o in (Image.open(f).convert('RGBA') for f in sorted(art.glob('*-0/hatch.webp'))) if ImageChops.difference(im, o).getbbox()]
@@ -95,9 +109,12 @@ def recolor(job):
 
     portion = ImageMath.lambda_eval(lambda a: a['convert'](a['float'](a['x']) * 255 / (a['x'] + a['y'] + a['z'] + 1), 'L'), x=x, y=y, z=z)      # 몸 색의 몫
     mixed, x = x, ImageChops.multiply(x, portion.point(lambda k: max(0, min(255, (k - 50) * 4))))      # 배의 그늘은 그대로 둔다
-    if 60 < h0 * 360 < 170:      # 초록 몸: 볼과 섞인 색이 배의 그늘과 같다. 볼 가까이는 섞인 몸 색을 모두 바꾸고, 먼 황갈색은 배로 보고 그대로 둔다
+    if 60 < h0 * 360 < 190:      # 초록, 청록 몸: 볼과 섞인 색이 배의 그늘과 비슷하다. 볼 가까이는 섞인 몸 색을 모두 바꾸고, 먼 황갈색은 배로 보고 그대로 둔다
         tan = h.point([round(255 * max(0, min(1, (58 - i * 360 / 255) / 8))) for i in range(256)])
-        x = Image.composite(mixed, ImageChops.multiply(x, ImageChops.invert(tan)), cheeks(h, s, v))
+        near = cheeks(h, s, v)
+        if h0 * 360 > 150:
+            near, mixed = teal_cheeks(rgb, body, h, s, v)
+        x = Image.composite(mixed, ImageChops.multiply(x, ImageChops.invert(tan)), near)
     part = [ImageChops.subtract(ImageChops.add(c, x.point(lambda k: min(255, round(k / 200 * max(0, want - old))))),
                                 x.point(lambda k: min(255, round(k / 200 * max(0, old - want))))) for c, old, want in zip(rgb.split(), body, new)]
     turn = to - h0 * 360

@@ -11,10 +11,11 @@ import sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from PIL import Image, ImageChops, ImageFilter, ImageMath
+from PIL import Image, ImageChops, ImageFilter, ImageMath, ImageStat
 
 SIZE, FLOOR, EGG_W = 512, 480, 250      # 발이 닿는 높이, 알의 폭(모든 hatch 와 props/egg 가 같다)
 KEYS = {'cyan': (0, 255, 255), 'magenta': (255, 0, 255)}
+EVEN = {'raptor': (130, 230)}           # 자세마다 몸 색이 조금씩 다르게 온 종: 몸 색의 색상각 범위
 
 
 def nearness(rgb, key):
@@ -94,6 +95,25 @@ def sheet(a):
         save(put(c, f if a.center else min(fit), floor=not a.center), Path(a.out) / f'{name}.webp')
 
 
+def even(folder, lo, hi):
+    """모든 자세의 몸 색을 기쁜 새끼의 색상각과 진하기에 맞춘다"""
+    lo, hi = lo * 255 // 360, hi * 255 // 360
+
+    def body(im):
+        h, s, v = im.convert('RGB').convert('HSV').split()
+        m = ImageChops.multiply(h.point(lambda c: 255 if lo < c < hi else 0), s.point(lambda c: max(0, min(255, (c - 25) * 12))))
+        solid = ImageChops.multiply(m, ImageChops.multiply(v.point(lambda c: 255 if c > 115 else 0), im.getchannel('A'))).point(lambda c: 255 if c > 200 else 0)
+        return h, s, v, m, ImageStat.Stat(h, solid).median[0], ImageStat.Stat(s, solid).median[0]
+
+    want = body(Image.open(folder / 'baby-happy.webp').convert('RGBA'))[4:]
+    for f in sorted(folder.glob('*.webp')):
+        im = Image.open(f).convert('RGBA')
+        h, s, v, m, h0, s0 = body(im)
+        if abs(want[0] - h0) > 4:
+            to = Image.merge('HSV', (h.point(lambda c: (c + want[0] - h0) % 256), s.point(lambda c: min(255, round(c * want[1] / s0))), v)).convert('RGB')
+            save(Image.merge('RGBA', (*Image.composite(to, im.convert('RGB'), m).split(), im.getchannel('A'))), f)
+
+
 def kind(a):
     from brief import KINDS
     src, name = Path(a.src), Path(a.src).name
@@ -103,6 +123,8 @@ def kind(a):
         if (src / f'{age}.png').exists():
             names = ','.join(f'{age}-{x}' for x in ('happy', 'sad', 'sick', 'sleep'))
             sheet(argparse.Namespace(src=src / f'{age}.png', out=out, key=key, names=names, grid='2x2', center=False))
+    if name in EVEN:
+        even(out, *EVEN[name])
 
 
 def place(a):
