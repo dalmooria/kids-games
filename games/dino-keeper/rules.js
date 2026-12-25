@@ -64,7 +64,7 @@
 
   // ---------- 진행 ----------
   // 게임방은 알리지 않고 화면을 닫는다. 그래서 언제 열어도 자는 모습에서 시작한다
-  function newGame(store) { return { store: store, rest: T.wakeRestMs, asleep: true, dusk: false, glow: false, busy: false }; }
+  function newGame(store) { return { store: store, rest: T.wakeRestMs, asleep: true, dusk: false, glow: false, glowFrom: T.glowSec, busy: false }; }
 
   function tick(g, ms, left, today, random) {
     var s = g.store, ev = [], d = home(s);
@@ -81,7 +81,7 @@
       d.laid = true; d.hearts = 0;
       ev.push('egg');
     }
-    var glow = eggReady(s.egg, today) && left > (g.glow ? T.startSec : T.glowSec);
+    var glow = eggReady(s.egg, today) && left > (g.glow ? T.startSec : g.glowFrom);
     if (glow !== g.glow) ev.push(glow ? 'glow' : 'dim');
     if (glow) s.want = null;                      // 어제 바라던 것이 남아 있어도 알이 먼저다
     g.glow = glow;
@@ -175,6 +175,14 @@
     } catch (e) { return Infinity; }
   }
 
+  // 알이 빛나기 시작하려면 남아 있어야 하는 시간(초). 하루 놀이 시간을 짧게 정한 집에서도 알이 깨어나도록 하루치의 절반까지 낮춘다
+  function glowFrom(C, text) {
+    try {
+      var o = C.parse(text).settings;
+      return o.on ? Math.max(T.startSec, Math.min(T.glowSec, o.dailyCoins * o.minPerCoin * 30)) : T.glowSec;
+    } catch (e) { return T.glowSec; }
+  }
+
   // ---------- 저장값 검사: 깨진 항목만 바꾸고 모은 공룡은 되도록 남긴다 ----------
   function goodKind(x) { var k = x && kindOf(x.kind); return !!k && whole(x.color, 0, k.colors); }
   function readStore(text, today) {
@@ -220,6 +228,6 @@
     KEY: KEY, emptyStore: emptyStore, readStore: readStore, startFirst: startFirst, find: find, home: home, unnamed: unnamed,
     newGame: newGame, tick: tick, wake: wake, tuck: tuck, satisfy: satisfy, meter: meter, step: step,
     pickEgg: pickEgg, eggReady: eggReady, bear: bear, bring: bring, park: park, offerNames: offerNames,
-    canStart: canStart, newHatch: newHatch, tapHatch: tapHatch, tickHatch: tickHatch, timeLeft: timeLeft
+    canStart: canStart, newHatch: newHatch, tapHatch: tapHatch, tickHatch: tickHatch, timeLeft: timeLeft, glowFrom: glowFrom
   };
 })(self);

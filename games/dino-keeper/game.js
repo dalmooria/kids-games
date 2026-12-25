@@ -25,7 +25,7 @@
   }
   app.left = function () { return left; };
   app.today = function () { return today; };
-  app.load = function () { app.game = K.newGame(K.readStore(read(K.KEY), today)); };
+  app.load = function () { app.game = K.newGame(K.readStore(read(K.KEY), today)); app.game.glowFrom = K.glowFrom(C, read(C.KEY)); };
   app.save = function () {
     try { localStorage.setItem(K.KEY, JSON.stringify(app.game.store)); } catch (e) { /* 저장이 안 되어도 놀이는 이어진다 */ }
   };

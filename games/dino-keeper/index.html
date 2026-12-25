@@ -6,8 +6,9 @@
 <title>공룡 키우기</title>
 <script src="../../shared/guard.js"></script>
 <style>
-/* --bar 는 아래 버튼 띠, --s 는 그 위 장면의 높이, --w 는 배경 그림의 폭, --p 는 배경 그림(1344x756)의 1점 */
-:root{--bar:clamp(148px,20vh,172px);--s:calc(100vh - var(--bar));--w:max(100vw,calc(var(--s)*1.7778));--p:calc(var(--w)/1344);
+/* --bar 는 아래 버튼 띠, --s 는 그 위 장면의 높이, --w 는 배경 그림의 폭, --p 는 배경 그림(1344x756)의 1점,
+   --q 는 공룡과 풍선의 1점. 장면이 납작하면(휴대폰) 머리와 풍선이 잘리지 않게 --p 보다 작아진다 */
+:root{--bar:clamp(148px,20vh,172px);--s:calc(100vh - var(--bar));--w:max(100vw,calc(var(--s)*1.7778));--p:calc(var(--w)/1344);--q:min(var(--p),calc(var(--s)/540));
   --ink:#4A3222;--paper:#FFFBF0;--edge:#C9A777}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body,button{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -32,7 +33,7 @@ h1{margin:0;font-size:clamp(38px,7vh,54px);text-align:center;text-shadow:0 0 12p
 /* 처음 고르기, 이름 */
 #first h1,#name h1{padding-top:5vh}
 .cards{display:flex;justify-content:center;gap:36px;margin-top:5vh}
-.card{width:clamp(260px,26vw,340px);background:var(--paper);border-radius:36px;box-shadow:0 9px 0 var(--edge);padding:18px 14px 22px;font-size:28px}
+.card{width:clamp(260px,26vw,340px);background:var(--paper);border-radius:36px;box-shadow:0 9px 0 var(--edge);padding:18px 14px 22px;font-size:28px;word-break:keep-all}
 .card .pic{height:42vh}
 .card small{display:block;margin-top:6px;font-size:20px;opacity:.7}
 #name .who{position:absolute;left:6vw;bottom:6vh;width:min(38vw,64vh);aspect-ratio:1}
@@ -53,7 +54,7 @@ h1{margin:0;font-size:clamp(38px,7vh,54px);text-align:center;text-shadow:0 0 12p
 #egg{left:calc(var(--p)*151);bottom:calc(var(--p)*118);width:calc(var(--p)*348);height:calc(var(--p)*348);clip-path:inset(20% 20% 4% 20%)}
 #egg .pic{width:100%;height:100%;transform-origin:50% 90%}
 #eggring{left:calc(var(--p)*250);bottom:calc(var(--p)*250)}
-#dino{left:calc(var(--p)*570);bottom:calc(var(--p)*28);width:calc(var(--p)*510);height:calc(var(--p)*510);transform-origin:50% 93.75%;
+#dino{left:calc(var(--p)*825 - var(--q)*255);bottom:calc(var(--q)*28);width:calc(var(--q)*510);height:calc(var(--q)*510);transform-origin:50% 93.75%;
   transform:scale(var(--grow,1));transition:transform 1s cubic-bezier(.3,1.6,.6,1)}
 #dino .pic{width:100%;height:100%;transform-origin:50% 93.75%;animation:breathe 3.2s ease-in-out infinite}
 #shade{left:16%;right:10%;bottom:3%;height:9%;border-radius:50%;background:rgba(70,40,10,.22);position:absolute}
@@ -80,12 +81,12 @@ h1{margin:0;font-size:clamp(38px,7vh,54px);text-align:center;text-shadow:0 0 12p
 #hand{left:calc(var(--p)*760);bottom:calc(var(--p)*230);font-size:90px;line-height:1;pointer-events:none;animation:stroke 1.4s ease-in-out infinite;z-index:3}
 #wake{left:calc(var(--p)*790);bottom:calc(var(--p)*200);font-size:72px;line-height:1;pointer-events:none;animation:poke 1s ease-in-out infinite;z-index:3}
 #zzz{left:calc(var(--p)*640);bottom:calc(var(--p)*330);font-size:54px;pointer-events:none;animation:zzz 3s ease-in-out infinite;z-index:3}
-#bubble{left:calc(var(--p)*438);bottom:calc(var(--p)*370);width:calc(var(--p)*168);height:calc(var(--p)*152);background:#fff;border-radius:44%;border:4px solid var(--ink);
-  display:grid;place-items:center;font-size:calc(var(--p)*84);line-height:1;pointer-events:none;animation:pop .35s ease-out both;z-index:2}
+#bubble{left:calc(var(--p)*825 - var(--q)*387);bottom:calc(var(--q)*370);width:calc(var(--q)*168);height:calc(var(--q)*152);background:#fff;border-radius:44%;border:4px solid var(--ink);
+  display:grid;place-items:center;font-size:calc(var(--q)*84);line-height:1;pointer-events:none;animation:pop .35s ease-out both;z-index:2}
 #bubble::after{content:"";position:absolute;right:-20px;bottom:-14px;width:22px;height:22px;border-radius:50%;background:#fff;border:4px solid var(--ink)}
 #bubble .pic{width:76%;height:76%}
 /* 오른쪽 얼룩 두 개보다 위에 둔다 */
-#blanket{right:auto;left:calc(100vw - 230px);bottom:calc(var(--p)*265);width:180px;height:180px;z-index:3}
+#blanket{right:auto;left:calc(100vw - 230px);bottom:min(calc(var(--p)*265),calc(var(--s) - 184px));width:180px;height:180px;z-index:3}
 #blanket .pic{width:100%;height:100%;animation:hop 1s ease-in-out infinite;filter:drop-shadow(0 0 14px #FFE98A) drop-shadow(0 0 22px #FFE98A)}
 #cover{left:23%;right:-1%;bottom:4%;height:40%;pointer-events:none;animation:tuck .7s ease-out both}
 #cover svg{display:block;width:100%;height:100%}

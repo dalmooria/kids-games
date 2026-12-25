@@ -128,6 +128,16 @@ test('준비된 알은 4분 30초 넘게 남아야 빛나고, 빛난 뒤에는 2
   assert.ok(run(g, 100, D1, 271).includes('glow')); assert.equal(g.store.want, null); same(run(g, 60000, D1, 130), []);
   assert.ok(K.canStart(g, 121)); assert.ok(!K.canStart(g, 120)); same(run(g, 100, D1, 120), ['dim']); assert.ok(!g.glow); assert.ok(run(g, 20000, D1, 110).includes('want'));
 });
+
+test('하루 놀이 시간을 짧게 정해도 알이 깨어날 수 있다', () => {
+  const c = { self: {} }; vm.runInNewContext(src('shared/coins.js'), c); const C = c.self.Coins;
+  const from = (o) => { const s = C.defaults(); Object.assign(s.settings, o); return K.glowFrom(C, JSON.stringify(s)); };
+  same([{}, { on: false }, { dailyCoins: 3 }].map(from), [270, 270, 270]);
+  same([{ dailyCoins: 5, minPerCoin: 1 }, { dailyCoins: 4, minPerCoin: 1 }, { dailyCoins: 0 }].map(from), [150, 120, 120]);
+  assert.equal(K.glowFrom(C, null), 270); assert.equal(K.glowFrom(null, ''), 270);
+  const g = open(); care(g, 8); run(g, 100); g.store.egg.warm = 3; run(g, 100, D1, 230); assert.ok(!g.glow);
+  g.glowFrom = 120; run(g, 100, D1, 230); assert.ok(g.glow); assert.ok(K.canStart(g, 200)); run(g, 100, D1, 120); assert.ok(!g.glow);
+});
 test('장면이 나오는 동안에는 해가 지지 않는다', () => { const g = open(); g.busy = true; same(run(g, 1000, D1, 20), []); g.busy = false; same(run(g, 100, D1, 20), ['dusk']); });
 
 test('여섯 번 두드리면 두 번마다 금이 가고 5초 뒤 태어난다', () => {
