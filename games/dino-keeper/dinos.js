@@ -36,7 +36,9 @@
     { id: 'ankylo', name: '안킬로사우루스', diet: 'plant', starter: false, colors: 2, fact: '꼬리 끝에 단단한 방망이가 있어요.' },
     { id: 'para', name: '파라사우롤로푸스', diet: 'plant', starter: false, colors: 2, fact: '머리 위 긴 볏으로 뿌우 소리를 냈대요.' },
     { id: 'raptor', name: '벨로키랍토르', diet: 'meat', starter: false, colors: 2, fact: '깃털이 있고 발톱이 갈고리처럼 휘었어요.' },
-    { id: 'spino', name: '스피노사우루스', diet: 'meat', starter: false, colors: 2, fact: '등에 커다란 돛이 있고 물고기를 잘 먹어요.' }
+    { id: 'spino', name: '스피노사우루스', diet: 'meat', starter: false, colors: 2, fact: '등에 커다란 돛이 있고 물고기를 잘 먹어요.' },
+    { id: 'pachy', name: '파키케팔로사우루스', diet: 'plant', starter: false, colors: 2, fact: '머리뼈가 아주 두껍고 단단해요.' },
+    { id: 'dilo', name: '딜로포사우루스', diet: 'meat', starter: false, colors: 2, fact: '머리 위에 볏이 두 개 있어요.' }
   ];
 
   function art(kind, color, pose) { return 'art/' + kind + '-' + color + '/' + pose + '.webp'; }

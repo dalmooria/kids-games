@@ -29,7 +29,7 @@ COLORS = {
     'raptor': ((178, 45), [(48, 1.75, 1.25), (268, .7, 1.05)]),
     'spino': ((12, 24), [(222, .75, 1.05), (135, .7, .95)]),
     'pachy': ((275, 45), [(170, 1.0, 1.0), (340, 1.2, 1.15)]),
-    'dilo': ((225, 40), [(350, .9, 1.1), (150, .8, 1.05)]),
+    'dilo': ((225, 40), [(325, .8, 1.45), (145, .85, 1.28)]),
 }
 PINK = (238, 152, 132)
 
@@ -159,6 +159,10 @@ def recolor(job):
     h, s, v = rgb.convert('HSV').split()
     white = ImageChops.multiply(s.point(lambda c: max(0, min(255, (40 - c) * 12))), v.point(lambda c: max(0, min(255, (c - 205) * 10))))
     keep = ImageChops.multiply(v.point(lambda c: max(0, min(255, (c - 88) * 7))), ImageChops.invert(white))      # 외곽선과 눈, 물수건은 뺀다
+    if v0 < .65:        # 어두운 몸: 그늘과 반점이 외곽선만큼 어둡다. 외곽선은 갈색이라 색상각으로 가른다
+        near = h.point([round(255 * max(0, min(1, (32 - abs((i * 360 / 255 - h0 * 360 + 180) % 360 - 180)) / 8))) for i in range(256)])
+        shade = ImageChops.multiply(near, ImageChops.multiply(s.point(lambda c: max(0, min(255, (c - 45) * 12))), v.point(lambda c: max(0, min(255, (c - 40) * 12)))))
+        keep = ImageChops.lighter(keep, shade)
     if src.stem == 'hatch':
         keep = ImageChops.subtract(keep, shell_mask(im, art).filter(ImageFilter.MaxFilter(3)))
 
