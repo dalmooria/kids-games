@@ -25,7 +25,7 @@ COLORS = {
     'brachio': ((42, 22), [(160, .8, .95), (330, .65, 1.02)]),
     'stego': ((26, 22), [(205, .8, 1.0), (110, .75, .95)]),
     'ankylo': ((30, 22), [(255, .8, 1.05), (150, .8, 1.0)]),
-    'para': ((345, 35), [(190, 1.0, .98), (45, 1.3, 1.0)]),
+    'para': ((345, 35), [(202, .95, .98), (38, 1.45, 1.03)]),
     'raptor': ((178, 45), [(48, 1.75, 1.25), (268, .7, 1.05)]),
     'spino': ((12, 24), [(222, .75, 1.05), (135, .7, .95)]),
     'pachy': ((275, 45), [(170, 1.0, 1.0), (340, 1.2, 1.15)]),
@@ -83,15 +83,9 @@ def teal_cheeks(rgb, body, h, s, v):
     return ImageChops.multiply(near, ImageChops.invert(other)), two
 
 
-def red_body(rgb, h, s, v):
-    """붉은 몸(돛과 반점까지)인 곳. 볼의 분홍과 색상각이 같아서 붉은 정도로 가르고, 혀와 입안은 뺀다"""
-    r, g, _ = rgb.split()
-    red = ImageMath.lambda_eval(lambda a: a['convert'](a['min'](a['max'](((a['float'](a['r']) - a['g']) / (a['r'] + 1) - .28) * 3000, 0), 255), 'L'), r=r, g=g)
-    w = rgb.width
-    on = bytearray(ImageChops.multiply(red.point(lambda c: 255 if c > 205 else 0), v.point(lambda c: 255 if c > 120 else 0)).tobytes())
-    pale = ImageChops.multiply(s.point(lambda c: 255 if c < 135 else 0), v.point(lambda c: 255 if c > 178 else 0)).tobytes()
-    cheek, drop, big = ImageChops.multiply(cheeks(h, s, v), v.point(lambda c: 255 if c > 180 else 0)).tobytes(), bytearray(len(on)), bytearray(len(on))
-    for i in range(len(on)):        # 떨어져 있는 덩어리마다: 옅은 분홍이 반을 넘으면 혀나 볼이고, 볼 안에 있는 작은 것은 빗금이다
+def lumps(on, w):
+    """켜진 점이 서로 붙어 있는 덩어리마다 점의 번호를 낸다. on 은 지워진다"""
+    for i in range(len(on)):
         if not on[i]:
             continue
         on[i], lump = 0, [i]
@@ -100,6 +94,18 @@ def red_body(rgb, h, s, v):
                 if 0 <= k < len(on) and on[k]:
                     on[k] = 0
                     lump.append(k)
+        yield lump
+
+
+def red_body(rgb, h, s, v):
+    """붉은 몸(돛과 반점까지)인 곳. 볼의 분홍과 색상각이 같아서 붉은 정도로 가르고, 혀와 입안은 뺀다"""
+    r, g, _ = rgb.split()
+    red = ImageMath.lambda_eval(lambda a: a['convert'](a['min'](a['max'](((a['float'](a['r']) - a['g']) / (a['r'] + 1) - .28) * 3000, 0), 255), 'L'), r=r, g=g)
+    w = rgb.width
+    on = bytearray(ImageChops.multiply(red.point(lambda c: 255 if c > 205 else 0), v.point(lambda c: 255 if c > 120 else 0)).tobytes())
+    pale = ImageChops.multiply(s.point(lambda c: 255 if c < 135 else 0), v.point(lambda c: 255 if c > 178 else 0)).tobytes()
+    cheek, drop, big = ImageChops.multiply(cheeks(h, s, v), v.point(lambda c: 255 if c > 180 else 0)).tobytes(), bytearray(len(on)), bytearray(len(on))
+    for lump in lumps(on, w):       # 옅은 분홍이 반을 넘으면 혀나 볼이고, 볼 안에 있는 작은 것은 빗금이다
         size = len(lump)
         if size > 60 and sum(1 for j in lump if pale[j]) > size / 2 or size < 120 and all(cheek[j] > 128 for j in lump):
             for j in lump:
@@ -108,6 +114,28 @@ def red_body(rgb, h, s, v):
     drop, big = (Image.frombytes('L', rgb.size, bytes(x)) for x in (drop, big))
     mouth = ImageChops.multiply(big.filter(ImageFilter.MaxFilter(51)), v.point(lambda c: 255 if c < 165 else 0))
     return ImageChops.subtract(red, ImageChops.lighter(drop.filter(ImageFilter.MaxFilter(5)), mouth))
+
+
+def rosy_body(rgb):
+    """분홍 몸(볏, 반점, 발바닥까지)인 곳. 볼과 배는 몸보다 파랑이 적어서 (B-G)/(R-G) 로 갈린다. 혀는 따로 떨어진 진한 덩어리다"""
+    r, g, b = rgb.split()
+    red, blue = r.tobytes(), b.tobytes()
+    green = g.tobytes()
+    tint = [(z - y) / (x - y) if x - y > 30 and x > 120 else None for x, y, z in zip(red, green, blue)]
+    known = sorted(t for t in tint if t is not None)
+    low = known[len(known) // 2] - .11
+    out = bytearray(0 if t is None else max(0, min(255, round((t - low) * 5000))) * min(12, x - y - 30) // 12 for t, x, y in zip(tint, red, green))
+    drop = bytearray(len(out))
+    for lump in lumps(bytearray(t is not None for t in tint), rgb.width):
+        if 60 < len(lump) < 4000 and sum(red[k] - green[k] for k in lump) > 80 * len(lump) and sum(tint[k] for k in lump) < -.05 * len(lump):
+            for k in lump:
+                drop[k] = 255
+    for lump in lumps(bytearray(c > 0 for c in out), rgb.width):        # 볼의 빗금과 물수건 주름의 작은 조각
+        if len(lump) < 80:
+            for k in lump:
+                out[k] = 0
+    out, drop = (Image.frombytes('L', rgb.size, bytes(x)) for x in (out, drop))
+    return ImageChops.subtract(out, drop.filter(ImageFilter.MaxFilter(5)))
 
 
 def shell_mask(im, art):
@@ -155,6 +183,8 @@ def recolor(job):
     done = Image.composite(whole, Image.merge('RGB', part), pure)
     if h0 * 360 < 20 and s0 > .5:
         done = Image.composite(whole, rgb, red_body(rgb, h, s, v))
+    if (h0 * 360 < 10 or h0 * 360 > 340) and s0 < .5:
+        done = Image.composite(whole, done, rosy_body(rgb))
     done = Image.composite(done, rgb, keep).split()
     save(Image.merge('RGBA', (*done, im.getchannel('A'))), out)
     return out

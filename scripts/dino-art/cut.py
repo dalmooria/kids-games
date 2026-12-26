@@ -123,7 +123,7 @@ def kind(a):
         if (src / f'{age}.png').exists():
             names = ','.join(f'{age}-{x}' for x in ('happy', 'sad', 'sick', 'sleep'))
             sheet(argparse.Namespace(src=src / f'{age}.png', out=out, key=key, names=names, grid='2x2', center=False))
-    if name in EVEN:
+    if name in EVEN and (src / 'baby.png').exists():        # 새끼 그림이 아직이면 맞출 색이 없다
         even(out, *EVEN[name])
 
 
