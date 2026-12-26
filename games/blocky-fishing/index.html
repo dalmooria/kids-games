@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>네모네모 낚시</title>
+<script src="../../shared/guard.js"></script>
+<meta name="claude:search" content="A playable 3D voxel fishing game in Korean, in a cute blocky Minecraft-like style. The player casts a rod, plays a tension minigame, sells fish for coins, buys rods, lines, lures and boats, drives boats, customizes a character, unlocks ten regions, fills a fish encyclopedia, fights boss fish and climbs local and online rankings. Also called 블록 낚시 게임 or voxel fishing simulator.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view" aria-label="3D 낚시 화면"></canvas>
+<div id="rays"><b id="raret"></b></div>
+
+<div id="hud">
+  <section id="me">
+    <div class="lv"><small>Lv</small><b id="lv">1</b></div>
+    <div class="who"><b id="hnick"></b><div class="xp"><i id="xp"></i><span id="xpt"></span></div></div>
+    <div class="coin wallet"><i></i><span id="coins">0</span></div>
+  </section>
+  <section id="where"><b id="rname"></b><span id="clock"></span></section>
+  <nav id="menu" aria-label="메뉴"></nav>
+  <section id="equip" aria-label="장착한 장비"></section>
+  <p id="status" role="status"></p>
+  <p id="speed" hidden></p>
+  <button id="boatbtn" hidden>보트 타기 (F)</button>
+  <div id="joy" aria-hidden="true"><i id="knob"></i></div>
+  <button id="actbtn"><span id="actl">던지기</span><small>스페이스</small></button>
+  <div id="pw" hidden><i></i></div>
+</div>
+
+<div id="bossbar" hidden><b id="bname"></b><div><i id="bhp"></i></div></div>
+<div id="fight" hidden>
+  <div class="fr"><b id="fname"></b><span id="fhint"></span></div>
+  <div id="distw"><i id="dist"></i><span id="distt"></span></div>
+  <div id="tensw"><u id="zone"></u><i id="tens"></i><span>장력</span></div>
+  <p id="fmsg"></p>
+</div>
+<div id="qte" hidden>
+  <b id="qtitle"></b><div id="qseq"></div>
+  <div id="qkeys"><button data-q="U" aria-label="위">▲</button><button data-q="L" aria-label="왼쪽">◀</button><button data-q="D" aria-label="아래">▼</button><button data-q="R" aria-label="오른쪽">▶</button></div>
+  <button id="qtap"><i id="ring"></i><span id="qlab"></span></button>
+  <div class="qt"><i id="qt"></i></div>
+</div>
+<div id="alert" role="alert"></div>
+<div id="rtitle"></div>
+<div id="bosswarn" role="alert"></div>
+<div id="cinema"><b id="cname"></b><span id="csub"></span></div>
+<div id="card"><div id="cardin"></div></div>
+
+<div id="veil"><section id="panel" role="dialog" aria-labelledby="ptitle">
+  <header><h2 id="ptitle"></h2><div class="coin"><i></i><span id="pcoin"></span></div><button id="close" aria-label="닫기"></button></header>
+  <div id="ptabs"></div><div id="pbody"></div>
+</section></div>
+<div id="dlg"><section role="alertdialog" aria-labelledby="dtitle"><h2 id="dtitle"></h2><div id="dbody"></div><div class="row"><button class="btn" id="dok"></button><button class="btn alt" id="dno">취소</button></div></section></div>
+<div id="toasts" aria-live="polite"></div>
+<div id="flash"></div><div id="fade"></div>
+
+<form id="titleform">
+  <h1><span>네모</span><span>네모</span><span>낚시</span></h1>
+  <p id="saveinfo"></p>
+  <label>닉네임<input id="nick" maxlength="12" autocomplete="off"></label>
+  <button class="btn" type="button" id="start">낚시 시작</button>
+  <button class="btn alt" type="button" data-open="face">캐릭터 꾸미기</button>
+</form>
+<div id="loading">호수에 물을 채우는 중이에요</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.159.0/build/three.min.js"></script>
+<script src="js/data.js"></script>
+<script src="js/models.js"></script>
+<script src="js/world.js"></script>
+<script src="js/detail.js"></script>
+<script src="js/props.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/online.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

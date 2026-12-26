@@ -43,6 +43,14 @@ window.GAMES = [
     color: '#5EEAD4',
   },
   {
+    id: 'blocky-fishing',
+    kind: 'play',
+    title: '네모네모 낚시',
+    desc: '물고기를 낚고 도감을 채워요',
+    icon: '🎣',
+    color: '#93C5FD',
+  },
+  {
     id: 'learn-math',
     kind: 'earn',
     title: '수학 놀이터',
