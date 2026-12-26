@@ -189,6 +189,9 @@ def recolor(job):
         done = Image.composite(whole, rgb, red_body(rgb, h, s, v))
     if (h0 * 360 < 10 or h0 * 360 > 340) and s0 < .5:
         done = Image.composite(whole, done, rosy_body(rgb))
+    if 260 < h0 * 360 < 290:       # 보라 몸의 반들반들한 머리: 거의 흰 광택에도 분홍빛 보라가 돈다
+        gloss = ImageChops.multiply(h.point(lambda c: max(0, min(255, (18 - abs(c - 219)) * 40))), ImageChops.multiply(s.point(lambda c: max(0, min(255, (c - 9) * 40))), white))
+        done, keep = Image.composite(whole, done, gloss), ImageChops.lighter(keep, gloss)
     done = Image.composite(done, rgb, keep).split()
     save(Image.merge('RGBA', (*done, im.getchannel('A'))), out)
     return out
