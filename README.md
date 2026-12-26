@@ -19,7 +19,7 @@ games/
   dino-cook/            공룡 요리사 (HTML 파일 하나, 빌드 불필요)
   block-stack/          차곡차곡 블록 (빌드 불필요, 규칙은 rules.js)
   dino-keeper/          공룡 키우기 (빌드 불필요, 규칙은 rules.js, 공룡과 숫자는 dinos.js)
-  blocky-fishing/       네모네모 낚시 (빌드 불필요, three.js 와 글꼴은 인터넷에서 불러옴)
+  blocky-fishing/       네모네모 낚시 (빌드 불필요, three.js 는 vendor/, 글꼴은 fonts/ 에 들어 있음)
   learn-math/           수학 놀이터 (빌드 불필요)
   learn-english/        영어 놀이터 (빌드 불필요)
   spot-diff/            틀린그림찾기 (빌드 불필요)

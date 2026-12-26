@@ -62,3 +62,7 @@ const AU = {
     const k = clamp(Math.abs(sp) / BOATS[i].speed, 0, 1), t = c.currentTime; this.eng.g.gain.setTargetAtTime(P[3] * (.35 + k * .65), t, .1); this.eng.o[0].frequency.setTargetAtTime(P[1] * (1 + k * 1.2), t, .12); this.eng.o[1].frequency.setTargetAtTime(P[1] * P[2] * (1 + k * 1.2), t, .12); this.eng.lfo.frequency.setTargetAtTime((i === 3 ? 5 : 11) * (1 + k * 2), t, .1);
   },
 };
+// 게임방이 게임을 멈추면(data-hub-paused) 음악과 효과음도 멈추고, 이어서 하면 다시 튼다
+new MutationObserver(() => {
+  if (AU.c) AU.c[document.documentElement.hasAttribute('data-hub-paused') ? 'suspend' : 'resume']().catch(() => {});
+}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-hub-paused'] });
